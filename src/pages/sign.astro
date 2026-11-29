@@ -1,8 +1,7 @@
 ---
 // Customer quote review + e-signature. Reached only through a link Mark sends
-// (/sign#<token>). Browsers never send a URL fragment to servers or in
-// Referer, and GA4's page_location drops it; the script also clears it from
-// the address bar. The API receives the token in a header/body only.
+// (/sign#<token>). This document omits marketing tags. The script removes the
+// fragment from the address bar and sends the token only to the signing API.
 // All customer-provided and quote data is written with textContent.
 import BaseLayout from '../layouts/BaseLayout.astro';
 import { site, telHref } from '../data/site';

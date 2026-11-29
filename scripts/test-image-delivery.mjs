@@ -410,8 +410,7 @@ ok('every siding estimate CTA preserves its service and diagrams open their larg
   }
 });
 
-// Opening a gallery addition must preserve native dimensions without downloading
-// the source JPEG. Check the actual published files, not a component string.
+// Check the generated gallery downloads for size, composition, and privacy.
 const fullCards = [...pages.get('gallery').matchAll(/<figure class="gallery-addition[^\"]*"[^>]*>[\s\S]*?<\/figure>/g)].map(m => m[0]);
 let fullPhotoBytes = 0;
 let sourcePhotoBytes = 0;
@@ -420,14 +419,19 @@ for (const [index, card] of fullCards.entries()) {
   assert.match(href || '', /^\/_astro\/[^/]+\.webp$/, 'full photo must open a generated WebP');
   const file = join(dist, href.slice(1));
   const meta = await sharp(file).metadata();
-  const original = originals.get(galleryAdditions[index].image);
-  assert.equal(meta.width, original.width, 'full photo must preserve its source width');
-  assert.equal(meta.height, original.height, 'full photo must preserve its source height');
+  const { image } = galleryAdditions[index];
+  const original = originals.get(image);
+  // This photo needs a lower resolution to keep the crop-free download below 1 MB with good detail.
+  const width = image === 'woodSide' ? 2048 : original.width;
+  assert.equal(meta.width, width, `${image}: unexpected full-photo width`);
+  assert.equal(meta.height, Math.round(original.height * width / original.width), `${image}: full photo must preserve its source aspect ratio`);
   assert.ok(!meta.exif && !meta.xmp && !meta.iptc, 'optimized full photo must not expose embedded metadata');
-  fullPhotoBytes += statSync(file).size;
-  sourcePhotoBytes += statSync(join(root, 'src/data', importPaths.get(galleryAdditions[index].image))).size;
+  const bytes = statSync(file).size;
+  assert.ok(bytes < 1_000_000, `${image}: full photo is ${bytes} bytes, exceeding the 1 MB budget`);
+  fullPhotoBytes += bytes;
+  sourcePhotoBytes += statSync(join(root, 'src/data', importPaths.get(image))).size;
 }
-ok('gallery full photos preserve resolution and reduce total download size', () => {
+ok('gallery full photos reduce total download size', () => {
   assert.equal(fullCards.length, galleryAdditions.length);
   assert.ok(fullPhotoBytes <= sourcePhotoBytes * 0.7, `full-photo total ${fullPhotoBytes} must be at least 30% smaller than source total ${sourcePhotoBytes}`);
 });

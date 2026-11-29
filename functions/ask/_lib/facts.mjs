@@ -21,5 +21,5 @@ Service area: Based in Vancouver, WA. Installs throughout Clark County — Vanco
 Hours: By appointment.
 Estimates: Free measure and written estimate — request one at /estimate.
 Pricing: Clearview does not publish prices. Every opening is measured in person and the price is given in a written estimate. The free project planner at /tools/window-replacement-cost-calculator lets a visitor list their openings and send them straight into the quote request at /estimate.
-Facebook: https://www.facebook.com/share/18pyB4MHkS/
+Facebook: https://www.facebook.com/people/Clear-view-windows-and-trim-LLC/61593944884207/
 `.trim();

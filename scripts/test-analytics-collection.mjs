@@ -2,15 +2,27 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import { stripTypeScriptTypes } from 'node:module';
+import { safeAnalyticsReferrer } from '../src/scripts/analytics-page-context.ts';
+import { ANALYTICS_CHOICE_KEY } from '../src/lib/analytics-preferences.mjs';
 
 const read = path => fs.readFileSync(path, 'utf8');
 const layout = read('src/layouts/BaseLayout.astro');
 const loader = layout.match(/\(function \(w, d, s, l, i\)[\s\S]*?'GTM-WGCFVHQM'\);/)[0];
-function loaderHarness(hostname, { pendingHero = false, loadingDocument = false } = {}) {
+function loaderHarness(hostname, {
+  pendingHero = false, loadingDocument = false, pathname = '/',
+  choice = 'granted', dnt = null, windowDnt = null, gpc = false, storageError = false,
+} = {}) {
   const loaded = [], frames = [], timers = new Map(), listeners = {}, heroListeners = {};
   const hero = { complete: !pendingHero, addEventListener: (n, f) => { heroListeners[n] = f; }, removeEventListener: n => { delete heroListeners[n]; } };
   const window = {
-    location: { hostname },
+    location: { hostname, pathname },
+    navigator: { doNotTrack: dnt, globalPrivacyControl: gpc },
+    doNotTrack: windowDnt,
+    localStorage: { getItem(key) {
+      assert.equal(key, ANALYTICS_CHOICE_KEY);
+      if (storageError) throw new Error('Storage access denied');
+      return choice;
+    } },
     requestAnimationFrame: fn => frames.push(fn),
     setTimeout: fn => { timers.set(1, fn); return 1; }, clearTimeout: id => timers.delete(id),
     addEventListener: (n, fn) => { listeners[n] = fn; }, removeEventListener: n => { delete listeners[n]; },
@@ -20,7 +32,7 @@ function loaderHarness(hostname, { pendingHero = false, loadingDocument = false 
     addEventListener: (n, fn) => { listeners[n] = fn; },
     createElement: () => ({}), getElementsByTagName: () => [{ parentNode: { insertBefore: tag => loaded.push(tag.src) } }],
   };
-  vm.runInNewContext(loader, { window, document });
+  vm.runInNewContext(loader, { window, document, analyticsChoiceKey: ANALYTICS_CHOICE_KEY });
   return { loaded, frames, timers, listeners, heroListeners, window };
 }
 for (const hostname of ['windowsbyclearview.com', 'www.windowsbyclearview.com', 'localhost', '127.0.0.1', 'windowsbyclearveiw-416.pages.dev', 'abc.windowsbyclearveiw-416.pages.dev', 'windowsbyclearveiw.pages.dev', 'windowsbyclearview.com.example.org']) {
@@ -32,7 +44,9 @@ for (const hostname of ['windowsbyclearview.com', 'www.windowsbyclearview.com', 
   h.window.dataLayer.push({ event: 'spa_page_view', page_path: '/' }, { event: 'generate_lead' });
   h.frames.shift()(); assert.equal(h.loaded.length, 0, 'allow a rendered frame');
   h.frames.shift()(); assert.equal(h.loaded.length, 1);
-  assert.deepEqual(Array.from(h.window.dataLayer, e => e.event), ['gtm.js', 'spa_page_view', 'generate_lead'], 'queued tracking remains ordered');
+  assert.deepEqual(Array.from(h.window.dataLayer, e => e.event || Array.from(e).slice(0, 2).join(':')), ['consent:default', 'consent:update', 'gtm.js', 'spa_page_view', 'generate_lead'], 'consent and queued tracking remain ordered');
+  assert.deepEqual({ ...h.window.dataLayer[0][2] }, { analytics_storage: 'denied', ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied' });
+  assert.deepEqual({ ...h.window.dataLayer[1][2] }, { analytics_storage: 'granted' });
   assert.equal(h.timers.size, 0, 'clear the fallback after loading');
 }
 for (const trigger of ['pointerdown', 'keydown', 'pagehide', 'fallback', 'image-load', 'image-error']) {
@@ -50,6 +64,14 @@ for (const trigger of ['pointerdown', 'keydown', 'pagehide', 'fallback', 'image-
   assert.equal(h.loaded.length, 1, `${trigger}: initialize once, including fallback races`);
   assert.ok(!h.listeners.pointerdown && !h.listeners.keydown && !h.listeners.pagehide);
 }
+for (const settings of [{ pathname: '/sign' }, { pathname: '/sign/' }, { choice: null }, { choice: 'denied' }, { storageError: true }, { gpc: true }, { dnt: '1' }, { dnt: 'yes' }, { windowDnt: 'yes' }]) {
+  const h = loaderHarness('windowsbyclearview.com', settings);
+  assert.equal(h.loaded.length, 0);
+  assert.equal(h.timers.size, 0);
+  assert.equal(h.window.dataLayer, undefined);
+}
+assert.match(layout, /!privateTransaction && <ClientRouter\s*\/>/);
+assert.match(read('public/_headers'), /\/sign\r?\n\s+Cache-Control: public, no-transform\r?\n\s+! Referrer-Policy\r?\n\s+Referrer-Policy: no-referrer/);
 assert.ok(!layout.includes('ns.html?id='), 'a noscript iframe must not bypass the hostname guard');
 assert.ok(!read('src/pages/estimate/sent.astro').includes("event: 'generate_lead'"), 'direct/refresh confirmation-page views are not conversions');
 
@@ -60,13 +82,21 @@ for (const initialReferrer of ['https://www.google.com/search?q=private#fragment
   const listeners = {};
   const document = { title: 'Home', referrer: initialReferrer, querySelector: () => main, addEventListener: (event, fn) => { listeners[event] = fn; } };
   const window = { location: { origin: 'https://windowsbyclearview.com', pathname: '/', search: '?email=private@example.test', hash: '#secret' }, dataLayer: [] };
-  vm.runInNewContext(stripTypeScriptTypes(pageCode), { window, document, URL });
+  const routeOrder = [];
+  const trackIntentPage = () => {
+    const view = window.dataLayer.at(-1);
+    assert.equal(view.event, 'spa_page_view', 'Google tag context is set before route intent');
+    assert.equal(view.page_referrer, window.clearviewAnalyticsPage.page_referrer);
+    routeOrder.push(view.page_path);
+  };
+  vm.runInNewContext(stripTypeScriptTypes(pageCode), { window, document, safeAnalyticsReferrer, trackIntentPage, trackPublicVisits: true });
   const visit = path => { main = {}; window.location.pathname = path; document.title = path; listeners['astro:page-load'](); };
   listeners['astro:page-load'](); listeners['astro:page-load']();
   assert.equal(window.dataLayer.length, 1, 'same rendered page counts once');
   assert.equal(window.dataLayer[0].page_referrer, initialReferrer.startsWith('https:') ? 'https://www.google.com/search' : '');
   visit('/replacement'); visit('/estimate'); visit('/replacement');
   assert.deepEqual(Array.from(window.dataLayer, e => e.page_path), ['/', '/replacement', '/estimate', '/replacement']);
+  assert.deepEqual(routeOrder, ['/', '/replacement', '/estimate', '/replacement']);
   assert.deepEqual(Array.from(window.dataLayer, e => e.page_referrer), [initialReferrer.startsWith('https:') ? 'https://www.google.com/search' : '', 'https://windowsbyclearview.com/', 'https://windowsbyclearview.com/replacement', 'https://windowsbyclearview.com/estimate']);
   assert.equal(window.clearviewPageReferrer, 'https://windowsbyclearview.com/estimate');
   assert.ok(!JSON.stringify(window.dataLayer).includes('private'), 'queries/fragments never enter page-view payloads');
@@ -139,4 +169,4 @@ for (const kind of ['estimate', 'callback']) {
   const second = retry.submit(); retry.pending[1](response(true)); await second;
   assert.equal(retry.window.dataLayer.length, 1, `${kind}: a successful retry counts once`);
 }
-console.log('PASS: production hostname isolation, SPA page/referrer sequence and deduplication, URL privacy, GTM referrer fallback, confirmation-page exclusion and both form conversions.');
+console.log('PASS: production hostname and signing isolation, prior analytics consent, SPA page/referrer sequence and deduplication, route-intent ordering, URL privacy, GTM referrer fallback, confirmation-page exclusion and both form conversions.');

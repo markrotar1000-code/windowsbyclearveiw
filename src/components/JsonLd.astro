@@ -12,6 +12,7 @@ interface Props {
 
 const { extra, image } = Astro.props;
 const digits = phoneDigits();
+const profiles = [site.social.facebook, site.social.instagram, site.social.google, site.social.nextdoor].filter(Boolean);
 
 const business = {
   '@type': 'HomeAndConstructionBusiness',
@@ -98,9 +99,7 @@ const business = {
         },
       }
     : {}),
-  ...(Object.values(site.social).some(Boolean)
-    ? { sameAs: Object.values(site.social).filter(Boolean) }
-    : {}),
+  ...(profiles.length ? { sameAs: profiles } : {}),
 };
 
 // Pages hand in either a single schema.org node (areas, legal) or their own

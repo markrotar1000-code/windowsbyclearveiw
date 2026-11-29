@@ -39,8 +39,8 @@ Cloudflare Pages. Like any web host, Cloudflare's edge network processes your
 IP address and browser user-agent in order to deliver the page and to block
 abusive traffic. We do not receive, store, or analyze those logs ourselves.
 
-**Traffic counting.** The site uses Google Analytics and Cloudflare Web
-Analytics side by side, and they work differently:
+**Traffic counting.** The site uses Cloudflare Web Analytics and offers Google
+Analytics as an optional setting on public pages:
 
 - **Cloudflare Web Analytics** counts page views. It records the page
   visited, the referring site, your browser and operating system, your
@@ -48,8 +48,11 @@ Analytics side by side, and they work differently:
   identifier on your device, and does not fingerprint you — it cannot follow
   you between visits, and we cannot tell that two page views came from the
   same person.
-- **Google Analytics (GA4)**, run through Google Tag Manager, also records
-  page views, plus which pages you came from and left through in one visit.
+- **Google Analytics (GA4)**, run through Google Tag Manager, records page
+  views and navigation when you allow it in [Analytics preferences](#analytics-preferences).
+  Your browser stores that choice. You can change it using the same link.
+  Google Analytics stays off when your browser has Global Privacy Control or
+  Do Not Track enabled. Cloudflare Web Analytics works independently of that setting.
   Unlike Cloudflare's tool, it sets a cookie in your browser and assigns you a
   randomly generated ID, so it can tell that the same browser viewed several
   pages in one visit or came back later. We have not turned on Google Signals
@@ -72,17 +75,14 @@ Analytics side by side, and they work differently:
 We use these counts to improve pages, find problems in inquiry forms,
 measure campaigns, and understand which website actions precede an inquiry.
 
-**Advertising.** The site also runs a Meta (Facebook/Instagram) pixel,
-delivered through the same Google Tag Manager. Unlike the analytics tools
-above, this one exists specifically to measure our own Facebook and Instagram
-ads — it is advertising technology, not neutral analytics. It sets its own
-cookie in your browser, distinct from Google's, and tells Meta when a page is
-viewed and, separately, when the estimate form is submitted (as a "Lead"
-signal, not the contents of what you typed). Meta processes this under its
-own privacy policy, which we do not control. If you arrived here from a Meta
-ad, or if you are logged into Facebook or Instagram in the same browser, Meta
-may be able to connect this visit to your account; if you use ad blockers or
-tracking protection, some or all of this pixel will not load at all.
+**Other measurement tools.** When enabled, Ahrefs Web Analytics counts page
+views and processes the page address, referring page, page title and basic
+device information. When enabled for advertising measurement, the Meta
+(Facebook and Instagram) pixel uses its own browser cookie to measure ad-driven
+visits and events such as page views and completed estimate requests. Meta
+may associate those events with a Facebook or Instagram account. The Google
+Analytics preference does not grant advertising consent. The quote-signing
+page is separate from public-site analytics and marketing tags.
 
 **We do not collect** heatmaps, session recordings, individual mouse movements, or continuous scroll recordings,
 or location beyond the city you type in.
@@ -190,14 +190,10 @@ summary; other analytics and hosting described above have separate controls.
 Very few. Every asset this site needs — the stylesheet, the typeface, the
 photographs, the icons — is served from this domain. There is no font CDN.
 
-Three exceptions, all described above: **Cloudflare Web Analytics**, which
-loads from `static.cloudflareinsights.com` (Cloudflare already handles every
-request to this site as its host, so this does not introduce a company that
-was not already in the path); **Google Analytics**, run through **Google Tag
-Manager**, which loads from `googletagmanager.com` and sends visit data to
-Google's servers; and the **Meta pixel**, also delivered through Google Tag
-Manager, which loads from `connect.facebook.net` and sends page-view and
-lead-submission signals to `facebook.com`.
+The measurement services described above use `static.cloudflareinsights.com`
+for Cloudflare Web Analytics, `googletagmanager.com` and Google's analytics
+servers for Google Analytics, `analytics.ahrefs.com` for Ahrefs Web Analytics,
+and `connect.facebook.net` and `facebook.com` for the Meta pixel when enabled.
 
 ## Who else sees your estimate request
 
@@ -211,10 +207,9 @@ three companies, each doing one job:
 | Resend | Delivers the two emails | The submitted fields, in the message body |
 | Google Workspace | Hosts the business mailbox the lead arrives in | The submitted fields, in the message |
 
-Separately, **Meta** — via the advertising pixel described above — is told
-that a "Lead" event happened, so we can measure ad performance. It does not
-receive the fields you typed; only its own advertising cookie and the fact
-that a submission occurred.
+If the advertising pixel described above is enabled, the "Lead" event is
+separate from the estimate form fields. The event signals that a submission
+occurred for ad measurement.
 
 If you gave an email address, Resend also sends you a short confirmation that
 we received the request.

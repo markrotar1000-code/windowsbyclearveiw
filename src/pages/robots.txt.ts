@@ -10,6 +10,7 @@ export const GET: APIRoute = () => {
 Allow: /
 Disallow: /internal
 Disallow: /api/
+Disallow: /cdn-cgi/
 
 Sitemap: ${site.url}/sitemap-index.xml
 `;

@@ -18,6 +18,24 @@
 # /guides/full-frame-vs-insert/ returned a 404 (Ahrefs crawl, 2026-10-01).
 /guides/full-frame-vs-insert/ /guides/what-your-openings-need 301
 
+# Legacy paths that visitors reached before the November 29 site audit.
+# Explicit slash and .html variants go straight to the same live destination.
+/columbia /columbia-windows 301
+/columbia/ /columbia-windows 301
+/columbia.html /columbia-windows 301
+/contact /estimate 301
+/contact/ /estimate 301
+/contact.html /estimate 301
+/request-estimate /estimate 301
+/request-estimate/ /estimate 301
+/request-estimate.html /estimate 301
+/vancouver /areas/vancouver 301
+/vancouver/ /areas/vancouver 301
+/vancouver.html /areas/vancouver 301
+/window-replacement /replacement 301
+/window-replacement/ /replacement 301
+/window-replacement.html /replacement 301
+
 # Door-hanger / print QR short link (2026-10-08). 302 so the destination can change; the UTM tags make leads
 # show as "Arrived via doorhanger/print" in /internal/leads.
 /neighbors /estimate?utm_source=doorhanger&utm_medium=print&utm_campaign=jobsite-neighbors 302

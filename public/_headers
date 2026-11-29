@@ -58,6 +58,13 @@
 /models/windows/*
   Cache-Control: public, max-age=604800
 
+# Quote signing uses a separate document without browser analytics.
+# no-transform prevents Cloudflare from injecting the automatic RUM beacon.
+/sign
+  Cache-Control: public, no-transform
+  ! Referrer-Policy
+  Referrer-Policy: no-referrer
+
 # The lead form must never be answered from a cache.
 /api/estimate
   Cache-Control: no-store

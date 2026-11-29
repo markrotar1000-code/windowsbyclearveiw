@@ -1,9 +1,14 @@
 import { INTENT_EVENTS, normalizeIntent } from '../../functions/_lib/intent.mjs';
+import { hasAnalyticsPrivacySignal } from '../lib/analytics-preferences.mjs';
+import { safeAnalyticsReferrer, type AnalyticsPage } from './analytics-page-context.ts';
 
 const KEY = 'clearview:intent';
 let seen = new Set<string>();
 let timer: ReturnType<typeof setInterval> | undefined;
-function allowed() { return !(navigator as Navigator & { globalPrivacyControl?: boolean }).globalPrivacyControl && navigator.doNotTrack !== '1'; }
+function allowed() {
+  return !document.documentElement.hasAttribute('data-private-transaction')
+    && !hasAnalyticsPrivacySignal(window);
+}
 function state() {
   try { return normalizeIntent(JSON.parse(localStorage.getItem(KEY) || 'null')) || { version: 1, startedAt: Date.now(), sessions: 1, counts: {} }; } catch { return null; }
 }
@@ -13,16 +18,26 @@ export function trackIntent(name: string, once = true) {
   try {
     const data = state();
     if (data) { data.counts[name] = Math.min(100, (data.counts[name] || 0) + 1); localStorage.setItem(KEY, JSON.stringify(data)); }
-    const w = window as Window & { dataLayer?: object[] };
+    const w = window as Window & { clearviewAnalyticsPage?: AnalyticsPage; dataLayer?: object[] };
     w.dataLayer ||= [];
-    // Only fixed event names and a public route. Never field values, link text,
-    // query strings, calculator prices, email addresses or our browser ID.
-    w.dataLayer.push({ event: 'cv_intent', cv_event_name: name, cv_page_path: location.pathname, cv_page_location: location.origin + location.pathname });
+    const pageLocation = location.origin + location.pathname;
+    const context = w.clearviewAnalyticsPage;
+    const referrer = context?.page_location === pageLocation
+      ? context.page_referrer
+      : context?.page_location || safeAnalyticsReferrer(document.referrer);
+    w.dataLayer.push({
+      event: 'cv_intent',
+      cv_event_name: name,
+      cv_page_path: location.pathname,
+      cv_page_location: pageLocation,
+      cv_page_title: document.title,
+      cv_page_referrer: referrer,
+    });
   } catch { /* Tracking must never interrupt a customer action. */ }
 }
 export function readIntent() { return allowed() ? state() : null; }
 let activeRoot: Element | null;
-function page() {
+export function trackIntentPage() {
   const root = document.querySelector("main");
   if (root && root === activeRoot) return;
   activeRoot = root;
@@ -85,6 +100,4 @@ document.addEventListener('invalid', event => {
 document.addEventListener('toggle', event => {
   if (event.target instanceof HTMLDetailsElement && event.target.open && event.target.closest('main')) trackIntent('faq_open', false);
 }, true);
-page();
-document.addEventListener('astro:page-load', page);
 document.addEventListener('astro:before-swap', () => clearInterval(timer));

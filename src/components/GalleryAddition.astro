@@ -7,14 +7,22 @@ interface Props {
   image: ImageMetadata;
   alt: string;
   caption: string;
+  fullPhotoOptions?: { quality: number; width?: number };
   /** The first row of the gallery sits at the fold: load it now, not when the lazy-loader gets to it. */
   eager?: boolean;
 }
 
-const { image, alt, caption, eager = false } = Astro.props;
-// Keep the full photo's native dimensions and composition, but do not make
-// visitors download the source JPEG when opening it. Sources stay in the repo.
-const fullPhoto = await getImage({ src: image, ...dimensionsOf(image), format: 'webp', quality: 85 });
+const { image, alt, caption, fullPhotoOptions, eager = false } = Astro.props;
+const sourceSize = dimensionsOf(image);
+const width = fullPhotoOptions?.width ?? sourceSize.width;
+const height = Math.round(sourceSize.height * width / sourceSize.width);
+const fullPhoto = await getImage({
+  src: image,
+  width,
+  height,
+  format: 'webp',
+  quality: fullPhotoOptions?.quality ?? 85,
+});
 ---
 <figure class="gallery-addition">
   <a href={fullPhoto.src} target="_blank" rel="noopener noreferrer" aria-label={`View full photo: ${caption} (opens in a new tab)`}>
