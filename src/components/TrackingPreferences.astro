@@ -1,0 +1,232 @@
+<div class="wrap analytics-preferences" id="analytics-preferences">
+  <button
+    class="analytics-preferences-link"
+    type="button"
+    aria-controls="optional-analytics"
+    aria-expanded="false"
+    data-analytics-preferences
+    hidden
+  >
+    Analytics preferences
+  </button>
+</div>
+
+<section
+  class="analytics-panel"
+  id="optional-analytics"
+  aria-labelledby="optional-analytics-title"
+  hidden
+>
+  <h2 id="optional-analytics-title">Optional Google Analytics</h2>
+  <p data-analytics-description>
+    Google Analytics helps us understand how the site is used. The site and estimate form work either way.
+  </p>
+  <p data-analytics-signal hidden>
+    Your browser’s privacy signal keeps optional analytics off.
+  </p>
+  <div class="analytics-actions">
+    <button class="btn btn-ghost" type="button" data-analytics-action="denied">Keep off</button>
+    <button class="btn btn-primary" type="button" data-analytics-action="granted">Allow analytics</button>
+  </div>
+  <p class="analytics-status" data-analytics-status role="status"></p>
+</section>
+
+<script>
+  import {
+    ANALYTICS_CHOICE_KEY,
+    ANALYTICS_REFERRER_KEY,
+    hasAnalyticsPrivacySignal,
+    readAnalyticsChoice,
+  } from '../lib/analytics-preferences.mjs';
+  import { safeAnalyticsReferrer } from '../scripts/analytics-page-context';
+
+  let openedByButton = false;
+  const editedForms = new WeakSet<HTMLFormElement>();
+
+  function preferences() {
+    return {
+      button: document.querySelector<HTMLButtonElement>('[data-analytics-preferences]'),
+      panel: document.querySelector<HTMLElement>('#optional-analytics'),
+    };
+  }
+
+  function showPanel(open: boolean) {
+    const { button, panel } = preferences();
+    if (!button || !panel) return;
+    panel.hidden = !open;
+    button.setAttribute('aria-expanded', String(open));
+  }
+
+  function updatePanel() {
+    const { button, panel } = preferences();
+    if (!button || !panel) return;
+    const browserOptOut = hasAnalyticsPrivacySignal(window);
+    button.hidden = false;
+    panel.querySelector<HTMLElement>('[data-analytics-description]')!.hidden = browserOptOut;
+    panel.querySelector<HTMLElement>('[data-analytics-signal]')!.hidden = !browserOptOut;
+    panel.querySelector<HTMLButtonElement>('[data-analytics-action="granted"]')!.hidden = browserOptOut;
+    showPanel(readAnalyticsChoice(window) === null && !browserOptOut);
+    openedByButton = false;
+  }
+
+  function stopGoogleAnalytics() {
+    const analyticsWindow = window as Window & { 'ga-disable-G-YE96XMJSWJ'?: boolean };
+    analyticsWindow['ga-disable-G-YE96XMJSWJ'] = true;
+    const cookies = document.cookie.split(';').map(cookie => cookie.split('=')[0].trim());
+    for (const name of cookies.filter(name => /^_ga(?:_[A-Z0-9]+)?$/.test(name))) {
+      document.cookie = name + '=; Max-Age=0; Path=/';
+      if (location.hostname === 'windowsbyclearview.com' || location.hostname === 'www.windowsbyclearview.com') {
+        document.cookie = name + '=; Max-Age=0; Path=/; Domain=windowsbyclearview.com';
+      }
+    }
+  }
+
+  updatePanel();
+  document.addEventListener('astro:page-load', updatePanel);
+  window.addEventListener('storage', event => {
+    if (event.key !== ANALYTICS_CHOICE_KEY) return;
+    if (readAnalyticsChoice(window) !== 'granted') stopGoogleAnalytics();
+    updatePanel();
+  });
+  window.addEventListener('pageshow', event => {
+    if (!event.persisted) return;
+    if (readAnalyticsChoice(window) !== 'granted' || hasAnalyticsPrivacySignal(window)) {
+      stopGoogleAnalytics();
+    }
+    updatePanel();
+  });
+
+  document.addEventListener('input', event => {
+    if (!(event.target instanceof Element)) return;
+    const form = event.target.closest<HTMLFormElement>('main form');
+    if (form) editedForms.add(form);
+  });
+
+  document.addEventListener('click', event => {
+    if (!(event.target instanceof Element)) return;
+    const control = event.target.closest<HTMLButtonElement>('[data-analytics-preferences]');
+    const action = event.target.closest<HTMLButtonElement>('[data-analytics-action]');
+    const { button, panel } = preferences();
+    if (!button || !panel) return;
+
+    if (control) {
+      openedByButton = panel.hidden;
+      showPanel(openedByButton);
+      if (openedByButton) panel.querySelector<HTMLButtonElement>('[data-analytics-action]')?.focus();
+      return;
+    }
+
+    if (!action || !panel.contains(action)) return;
+    const choice = action.dataset.analyticsAction;
+    if (choice !== 'granted' && choice !== 'denied') return;
+    if (choice === 'granted' && hasAnalyticsPrivacySignal(window)) return;
+
+    const prior = readAnalyticsChoice(window);
+    try {
+      window.localStorage.setItem(ANALYTICS_CHOICE_KEY, choice);
+    } catch {
+      if (choice === 'denied') stopGoogleAnalytics();
+      panel.querySelector<HTMLElement>('[data-analytics-status]')!.textContent =
+        'Your browser could not save this choice.';
+      return;
+    }
+
+    if (prior !== choice && (choice === 'granted' || prior === 'granted')) {
+      if (choice === 'denied') stopGoogleAnalytics();
+      const hasEditedForm = Array.from(document.querySelectorAll<HTMLFormElement>('main form'))
+        .some(form => editedForms.has(form));
+      if (hasEditedForm) {
+        panel.querySelector<HTMLElement>('[data-analytics-status]')!.textContent = choice === 'granted'
+          ? 'Preference saved. Analytics starts on your next full page load.'
+          : 'Preference saved. Analytics is off.';
+        return;
+      }
+      if (choice === 'granted') {
+        try {
+          sessionStorage.setItem(ANALYTICS_REFERRER_KEY, JSON.stringify({
+            path: location.pathname,
+            referrer: safeAnalyticsReferrer(document.referrer),
+          }));
+        } catch { /* Analytics can still start without the previous referrer. */ }
+      }
+      // Restart with the new preference before any tag or earlier events can run.
+      location.reload();
+      return;
+    }
+
+    showPanel(false);
+    if (openedByButton) button.focus();
+  });
+</script>
+
+<style>
+  .analytics-preferences {
+    padding-block: var(--space-2xs);
+  }
+
+  .analytics-preferences-link {
+    min-height: 44px;
+    border: 0;
+    padding: 0;
+    background: transparent;
+    color: var(--accent-ink);
+    font: inherit;
+    font-size: var(--step--1);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+    cursor: pointer;
+  }
+
+  .analytics-panel {
+    position: fixed;
+    z-index: 28;
+    inset-inline-start: var(--space-s);
+    inset-block-end: var(--space-s);
+    width: min(26rem, calc(100% - var(--space-s) * 2));
+    max-height: calc(100dvh - var(--space-l));
+    overflow: auto;
+    padding: var(--space-s);
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius-lg);
+    background: var(--paper-raised);
+    box-shadow: var(--shadow-lg);
+  }
+
+  .analytics-panel h2 {
+    margin: 0 0 var(--space-2xs);
+    font-size: var(--step-1);
+  }
+
+  .analytics-panel p {
+    margin: 0;
+    color: var(--ink-soft);
+    font-size: var(--step--1);
+  }
+
+  .analytics-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2xs);
+    margin-top: var(--space-xs);
+  }
+
+  .analytics-actions .btn {
+    min-height: 44px;
+    flex: 1 0 auto;
+  }
+
+  .analytics-panel [hidden] {
+    display: none;
+  }
+
+  .analytics-status:not(:empty) {
+    margin-top: var(--space-xs);
+  }
+
+  @media (max-width: 640px) {
+    .analytics-panel {
+      inset-block-end: calc(var(--mobile-cta-h) + env(safe-area-inset-bottom, 0px) + var(--space-2xs));
+      max-height: calc(100dvh - var(--mobile-cta-h) - var(--space-l));
+    }
+  }
+</style>

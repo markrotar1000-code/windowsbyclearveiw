@@ -8,6 +8,8 @@ import Header from '../components/Header.astro';
 import Footer from '../components/Footer.astro';
 import MobileCtaBar from '../components/MobileCtaBar.astro';
 import JsonLd from '../components/JsonLd.astro';
+import TrackingPreferences from '../components/TrackingPreferences.astro';
+import { ANALYTICS_CHOICE_KEY, ANALYTICS_REFERRER_KEY } from '../lib/analytics-preferences.mjs';
 import { site } from '../data/site';
 import { heroPhoto } from '../data/work';
 
@@ -57,6 +59,7 @@ const {
 } = Astro.props;
 
 const canonical = new URL(path === '/' ? '/' : path, site.url).toString();
+const privateTransaction = path === '/sign';
 
 // A stable per-page hook. Without this there is no way to scope a style to one
 // page except by editing a shared selector, which is what made every page look
@@ -138,7 +141,7 @@ const breadcrumbSchema =
     : null;
 ---
 <!doctype html>
-<html lang="en">
+<html lang="en" data-private-transaction={privateTransaction ? '' : undefined}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -214,12 +217,43 @@ const breadcrumbSchema =
          below, not on GTM's built-in Page View trigger, because the
          ClientRouter swaps pages without a full reload — see the
          astro:page-load listener at the bottom of this file. -->
-    <script>
+    {!privateTransaction && <script is:inline define:vars={{ analyticsChoiceKey: ANALYTICS_CHOICE_KEY, analyticsReferrerKey: ANALYTICS_REFERRER_KEY }}>
       (function (w, d, s, l, i) {
         // Builds are also served on Pages previews and localhost. Only the
         // public production hosts may load the production marketing container.
         if (!['windowsbyclearview.com', 'www.windowsbyclearview.com'].includes(w.location.hostname)) return;
+        if (w.location.pathname.replace(/\/+$/, '') === '/sign') return;
+        if (w.navigator.globalPrivacyControl === true ||
+            ['1', 'yes'].includes(w.navigator.doNotTrack) ||
+            ['1', 'yes'].includes(w.doNotTrack)) return;
+        try {
+          if (w.localStorage.getItem(analyticsChoiceKey) !== 'granted') return;
+        } catch { return; }
+        // Grant reloads the page. Restore the original sanitized referrer once,
+        // before Google initializes, without replaying earlier browsing activity.
+        try {
+          var savedReferrer = w.sessionStorage.getItem(analyticsReferrerKey);
+          if (savedReferrer !== null) {
+            w.sessionStorage.removeItem(analyticsReferrerKey);
+            var entry = JSON.parse(savedReferrer);
+            if (entry?.path === w.location.pathname && typeof entry.referrer === 'string') {
+              w.clearviewPageReferrer = '';
+              if (entry.referrer) {
+                var source = new URL(entry.referrer);
+                if (source.protocol === 'https:' || source.protocol === 'http:') {
+                  w.clearviewPageReferrer = source.origin + source.pathname;
+                }
+              }
+            }
+          }
+        } catch { /* Analytics can proceed if the one-use referrer is unavailable. */ }
         w[l] = w[l] || [];
+        function consent() { w[l].push(arguments); }
+        consent('consent', 'default', {
+          analytics_storage: 'denied', ad_storage: 'denied',
+          ad_user_data: 'denied', ad_personalization: 'denied',
+        });
+        consent('consent', 'update', { analytics_storage: 'granted' });
         w[l].push({ 'gtm.start': new Date().getTime(), event: 'gtm.js' });
         // Queue page views immediately, but keep container download/evaluation
         // out of the first hero paint. The same events/tags still run in order.
@@ -266,9 +300,9 @@ const breadcrumbSchema =
         if (d.readyState === 'loading') d.addEventListener('DOMContentLoaded', ready, { once: true });
         else ready();
       })(window, document, 'script', 'dataLayer', 'GTM-WGCFVHQM');
-    </script>
-    <ClientRouter />
-    {cfBeaconToken && (
+    </script>}
+    {!privateTransaction && <ClientRouter />}
+    {!privateTransaction && cfBeaconToken && (
       <script
         defer
         src="https://static.cloudflareinsights.com/beacon.min.js"
@@ -288,10 +322,13 @@ const breadcrumbSchema =
     <main id="main" tabindex="-1" data-route={route}>
       <slot />
     </main>
+    {!privateTransaction && <TrackingPreferences />}
     <Footer pathname={path} />
     <MobileCtaBar pathname={path} />
     <script>
-      import { trackIntent } from "../scripts/intent-tracking";
+      import { trackIntent, trackIntentPage } from "../scripts/intent-tracking";
+      import { safeAnalyticsReferrer, type AnalyticsPage } from "../scripts/analytics-page-context";
+      const trackPublicVisits = !document.documentElement.hasAttribute('data-private-transaction');
       // Gate the hidden state on JS actually running: if this script never
       // executes, `.reveal-ready` is never set and everything stays visible.
       function initReveal() {
@@ -371,32 +408,28 @@ const breadcrumbSchema =
         if (!page || page === trackedPage) return;
         trackedPage = page;
         const pageLocation = window.location.origin + window.location.pathname;
-        let referrer = previousPage;
-        if (!referrer && document.referrer) {
-          try {
-            const source = new URL(document.referrer);
-            if (['https:', 'http:'].includes(source.protocol)) referrer = source.origin + source.pathname;
-          } catch { /* An invalid referrer must not break navigation. */ }
-        }
-        // GTM's JS - Safe Referrer reads this before falling back to the
-        // original document.referrer. Never expose query strings/fragments.
-        (window as Window & { clearviewPageReferrer?: string }).clearviewPageReferrer = referrer;
-        previousPage = pageLocation;
-        // @ts-expect-error — initialized by the GTM snippet in <head>.
-        window.dataLayer = window.dataLayer || [];
-        // @ts-expect-error — see above.
-        window.dataLayer.push({
-          event: 'spa_page_view',
+        const tracking = window as Window & { clearviewPageReferrer?: string; clearviewAnalyticsPage?: AnalyticsPage; dataLayer?: object[] };
+        const pageContext: AnalyticsPage = {
           page_title: document.title,
           page_location: pageLocation,
           page_path: window.location.pathname,
-          page_referrer: referrer,
-        });
+          page_referrer: previousPage || (tracking.clearviewPageReferrer ?? safeAnalyticsReferrer(document.referrer)),
+        };
+        // GTM's JS - Safe Referrer reads this before falling back to the
+        // original document.referrer. Never expose query strings/fragments.
+        tracking.clearviewPageReferrer = pageContext.page_referrer;
+        tracking.clearviewAnalyticsPage = pageContext;
+        previousPage = pageLocation;
+        tracking.dataLayer ||= [];
+        tracking.dataLayer.push({ event: 'spa_page_view', ...pageContext });
+        // The published Google tag updates its context on spa_page_view.
+        // Queue route-specific intent only after that update is queued.
+        trackIntentPage();
       }
 
       // Capture the title/location/referrer together when Astro finishes the
       // swap, before another navigation or idle callback can change them.
-      document.addEventListener('astro:page-load', trackPageView);
+      if (trackPublicVisits) document.addEventListener('astro:page-load', trackPageView);
 
       // Per-visitor journey, kept entirely client-side until someone submits
       // the estimate form. Two small storage items, same spirit as the cost
@@ -461,8 +494,10 @@ const breadcrumbSchema =
         }
       }
 
-      trackVisitJourney();
-      document.addEventListener('astro:page-load', () => whenIdle(trackVisitJourney));
+      if (trackPublicVisits) {
+        trackVisitJourney();
+        document.addEventListener('astro:page-load', () => whenIdle(trackVisitJourney));
+      }
 
       // Aggregate signal: "did someone actually read a guide", not just
       // land on it. GTM's built-in Scroll Depth trigger only arms once per
@@ -506,8 +541,10 @@ const breadcrumbSchema =
         removeScrollListener = () => window.removeEventListener('scroll', onScroll);
       }
 
-      trackGuideEngagement();
-      document.addEventListener('astro:page-load', trackGuideEngagement);
+      if (trackPublicVisits) {
+        trackGuideEngagement();
+        document.addEventListener('astro:page-load', trackGuideEngagement);
+      }
     </script>
   </body>
 </html>

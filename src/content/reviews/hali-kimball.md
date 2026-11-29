@@ -2,7 +2,7 @@
 quote: "Mark has helped me during a home renovation. He was punctual, kind, fairly priced, and reliable. I highly recommend!"
 name: Hali Kimball
 source: Google
-sourceUrl: https://share.google/cdPgOCHSjkwMazSOC
+sourceUrl: "https://www.google.com/maps/search/?api=1&query=Clearview%20Windows%20%26%20Trim%20LLC&query_place_id=ChIJGbPXWoIssgwR0BcGSwOck7U"
 rating: 5
 published: true
 ---

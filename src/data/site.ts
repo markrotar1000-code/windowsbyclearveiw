@@ -86,28 +86,22 @@ export const site = {
   } as { surety: string; bondNumber: string; amount: number; effectiveDate: string } | null,
   hours: 'By appointment',
   social: {
-    facebook: 'https://www.facebook.com/share/18pyB4MHkS/',
+    facebook: 'https://www.facebook.com/people/Clear-view-windows-and-trim-LLC/61593944884207/',
     // Set once Mark's Instagram profile is live — every link below reads
     // from this field and disappears on its own while it is empty.
     instagram: '',
-    // The Google Business Profile share link (Google's own "Share profile"
-    // button on the listing for "Clearview Windows & Trim LLC",
-    // g/11p19_ddh4). Drives the footer "Review us on Google" link, the
-    // reviews page's GBP link, and the JsonLd sameAs entry the same way
-    // facebook does above — set this and all three light up on their own,
-    // nothing else to wire.
-    google: 'https://share.google/cdPgOCHSjkwMazSOC',
+    // Google Maps opens the business profile by its exact Place ID.
+    google: 'https://www.google.com/maps/search/?api=1&query=Clearview%20Windows%20%26%20Trim%20LLC&query_place_id=ChIJGbPXWoIssgwR0BcGSwOck7U',
     // Google's direct "write a review" link for the same profile (from the
     // profile's own "Ask for reviews" button, supplied by Keith 2026-10-02).
-    // Used only where the visitor is being asked to leave a review; the share
-    // link above stays for "see the profile" links and the JsonLd sameAs entry.
+    // Used only where the visitor is being asked to leave a review.
     googleReview: 'https://g.page/r/CdAXBksDnJO1EBM/review',
     // Canonical Nextdoor business page (stripped of the utm_campaign/
     // share_action_id tracking params on the personal share link Keith sent —
     // those track one specific share action, not the business page itself).
     // Drives the header and footer Nextdoor links the same way facebook and
     // google do above.
-    nextdoor: 'https://nextdoor.com/page/clear-view-windows-and-trim',
+    nextdoor: 'https://nextdoor.com/pages/clear-view-windows-and-trim/',
   },
   // What the Google Business Profile itself shows, checked by hand. Update
   // this when the profile changes (or once the live feed is configured, the
