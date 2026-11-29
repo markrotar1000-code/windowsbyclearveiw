@@ -34,11 +34,14 @@
 <script>
   import {
     ANALYTICS_CHOICE_KEY,
+    ANALYTICS_REFERRER_KEY,
     hasAnalyticsPrivacySignal,
     readAnalyticsChoice,
   } from '../lib/analytics-preferences.mjs';
+  import { safeAnalyticsReferrer } from '../scripts/analytics-page-context';
 
   let openedByButton = false;
+  const editedForms = new WeakSet<HTMLFormElement>();
 
   function preferences() {
     return {
@@ -93,6 +96,12 @@
     updatePanel();
   });
 
+  document.addEventListener('input', event => {
+    if (!(event.target instanceof Element)) return;
+    const form = event.target.closest<HTMLFormElement>('main form');
+    if (form) editedForms.add(form);
+  });
+
   document.addEventListener('click', event => {
     if (!(event.target instanceof Element)) return;
     const control = event.target.closest<HTMLButtonElement>('[data-analytics-preferences]');
@@ -124,6 +133,22 @@
 
     if (prior !== choice && (choice === 'granted' || prior === 'granted')) {
       if (choice === 'denied') stopGoogleAnalytics();
+      const hasEditedForm = Array.from(document.querySelectorAll<HTMLFormElement>('main form'))
+        .some(form => editedForms.has(form));
+      if (hasEditedForm) {
+        panel.querySelector<HTMLElement>('[data-analytics-status]')!.textContent = choice === 'granted'
+          ? 'Preference saved. Analytics starts on your next full page load.'
+          : 'Preference saved. Analytics is off.';
+        return;
+      }
+      if (choice === 'granted') {
+        try {
+          sessionStorage.setItem(ANALYTICS_REFERRER_KEY, JSON.stringify({
+            path: location.pathname,
+            referrer: safeAnalyticsReferrer(document.referrer),
+          }));
+        } catch { /* Analytics can still start without the previous referrer. */ }
+      }
       // Restart with the new preference before any tag or earlier events can run.
       location.reload();
       return;

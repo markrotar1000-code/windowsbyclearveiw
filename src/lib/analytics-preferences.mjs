@@ -1,4 +1,5 @@
 export const ANALYTICS_CHOICE_KEY = 'clearview:analytics-consent:v1';
+export const ANALYTICS_REFERRER_KEY = 'clearview:analytics-referrer:v1';
 
 export function readAnalyticsChoice(browser) {
   try {

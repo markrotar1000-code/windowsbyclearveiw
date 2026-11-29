@@ -9,7 +9,7 @@ import Footer from '../components/Footer.astro';
 import MobileCtaBar from '../components/MobileCtaBar.astro';
 import JsonLd from '../components/JsonLd.astro';
 import TrackingPreferences from '../components/TrackingPreferences.astro';
-import { ANALYTICS_CHOICE_KEY } from '../lib/analytics-preferences.mjs';
+import { ANALYTICS_CHOICE_KEY, ANALYTICS_REFERRER_KEY } from '../lib/analytics-preferences.mjs';
 import { site } from '../data/site';
 import { heroPhoto } from '../data/work';
 
@@ -217,7 +217,7 @@ const breadcrumbSchema =
          below, not on GTM's built-in Page View trigger, because the
          ClientRouter swaps pages without a full reload — see the
          astro:page-load listener at the bottom of this file. -->
-    {!privateTransaction && <script is:inline define:vars={{ analyticsChoiceKey: ANALYTICS_CHOICE_KEY }}>
+    {!privateTransaction && <script is:inline define:vars={{ analyticsChoiceKey: ANALYTICS_CHOICE_KEY, analyticsReferrerKey: ANALYTICS_REFERRER_KEY }}>
       (function (w, d, s, l, i) {
         // Builds are also served on Pages previews and localhost. Only the
         // public production hosts may load the production marketing container.
@@ -229,6 +229,24 @@ const breadcrumbSchema =
         try {
           if (w.localStorage.getItem(analyticsChoiceKey) !== 'granted') return;
         } catch { return; }
+        // Grant reloads the page. Restore the original sanitized referrer once,
+        // before Google initializes, without replaying earlier browsing activity.
+        try {
+          var savedReferrer = w.sessionStorage.getItem(analyticsReferrerKey);
+          if (savedReferrer !== null) {
+            w.sessionStorage.removeItem(analyticsReferrerKey);
+            var entry = JSON.parse(savedReferrer);
+            if (entry?.path === w.location.pathname && typeof entry.referrer === 'string') {
+              w.clearviewPageReferrer = '';
+              if (entry.referrer) {
+                var source = new URL(entry.referrer);
+                if (source.protocol === 'https:' || source.protocol === 'http:') {
+                  w.clearviewPageReferrer = source.origin + source.pathname;
+                }
+              }
+            }
+          }
+        } catch { /* Analytics can proceed if the one-use referrer is unavailable. */ }
         w[l] = w[l] || [];
         function consent() { w[l].push(arguments); }
         consent('consent', 'default', {
@@ -390,15 +408,15 @@ const breadcrumbSchema =
         if (!page || page === trackedPage) return;
         trackedPage = page;
         const pageLocation = window.location.origin + window.location.pathname;
+        const tracking = window as Window & { clearviewPageReferrer?: string; clearviewAnalyticsPage?: AnalyticsPage; dataLayer?: object[] };
         const pageContext: AnalyticsPage = {
           page_title: document.title,
           page_location: pageLocation,
           page_path: window.location.pathname,
-          page_referrer: previousPage || safeAnalyticsReferrer(document.referrer),
+          page_referrer: previousPage || (tracking.clearviewPageReferrer ?? safeAnalyticsReferrer(document.referrer)),
         };
         // GTM's JS - Safe Referrer reads this before falling back to the
         // original document.referrer. Never expose query strings/fragments.
-        const tracking = window as Window & { clearviewPageReferrer?: string; clearviewAnalyticsPage?: AnalyticsPage; dataLayer?: object[] };
         tracking.clearviewPageReferrer = pageContext.page_referrer;
         tracking.clearviewAnalyticsPage = pageContext;
         previousPage = pageLocation;

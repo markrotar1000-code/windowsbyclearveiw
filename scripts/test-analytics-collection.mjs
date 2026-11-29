@@ -3,16 +3,18 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 import { stripTypeScriptTypes } from 'node:module';
 import { safeAnalyticsReferrer } from '../src/scripts/analytics-page-context.ts';
-import { ANALYTICS_CHOICE_KEY } from '../src/lib/analytics-preferences.mjs';
+import { ANALYTICS_CHOICE_KEY, ANALYTICS_REFERRER_KEY } from '../src/lib/analytics-preferences.mjs';
 
 const read = path => fs.readFileSync(path, 'utf8');
 const layout = read('src/layouts/BaseLayout.astro');
 const loader = layout.match(/\(function \(w, d, s, l, i\)[\s\S]*?'GTM-WGCFVHQM'\);/)[0];
 function loaderHarness(hostname, {
   pendingHero = false, loadingDocument = false, pathname = '/',
-  choice = 'granted', dnt = null, windowDnt = null, gpc = false, storageError = false,
+  choice = 'granted', dnt = null, windowDnt = null, gpc = false, storageError = false, savedReferrer = null,
 } = {}) {
   const loaded = [], frames = [], timers = new Map(), listeners = {}, heroListeners = {};
+  const session = new Map();
+  if (savedReferrer !== null) session.set(ANALYTICS_REFERRER_KEY, JSON.stringify(savedReferrer));
   const hero = { complete: !pendingHero, addEventListener: (n, f) => { heroListeners[n] = f; }, removeEventListener: n => { delete heroListeners[n]; } };
   const window = {
     location: { hostname, pathname },
@@ -23,6 +25,7 @@ function loaderHarness(hostname, {
       if (storageError) throw new Error('Storage access denied');
       return choice;
     } },
+    sessionStorage: { getItem: key => session.get(key) ?? null, removeItem: key => session.delete(key) },
     requestAnimationFrame: fn => frames.push(fn),
     setTimeout: fn => { timers.set(1, fn); return 1; }, clearTimeout: id => timers.delete(id),
     addEventListener: (n, fn) => { listeners[n] = fn; }, removeEventListener: n => { delete listeners[n]; },
@@ -32,8 +35,8 @@ function loaderHarness(hostname, {
     addEventListener: (n, fn) => { listeners[n] = fn; },
     createElement: () => ({}), getElementsByTagName: () => [{ parentNode: { insertBefore: tag => loaded.push(tag.src) } }],
   };
-  vm.runInNewContext(loader, { window, document, analyticsChoiceKey: ANALYTICS_CHOICE_KEY });
-  return { loaded, frames, timers, listeners, heroListeners, window };
+  vm.runInNewContext(loader, { window, document, URL, analyticsChoiceKey: ANALYTICS_CHOICE_KEY, analyticsReferrerKey: ANALYTICS_REFERRER_KEY });
+  return { loaded, frames, timers, listeners, heroListeners, window, session };
 }
 for (const hostname of ['windowsbyclearview.com', 'www.windowsbyclearview.com', 'localhost', '127.0.0.1', 'windowsbyclearveiw-416.pages.dev', 'abc.windowsbyclearveiw-416.pages.dev', 'windowsbyclearveiw.pages.dev', 'windowsbyclearview.com.example.org']) {
   const h = loaderHarness(hostname);
@@ -70,6 +73,16 @@ for (const settings of [{ pathname: '/sign' }, { pathname: '/sign/' }, { choice:
   assert.equal(h.timers.size, 0);
   assert.equal(h.window.dataLayer, undefined);
 }
+for (const [savedReferrer, expectedReferrer] of [
+  [{ path: '/', referrer: 'https://www.google.com/search?q=private#secret' }, 'https://www.google.com/search'],
+  [{ path: '/', referrer: '' }, ''],
+  [{ path: '/', referrer: 'javascript:alert(1)' }, ''],
+  [{ path: '/estimate', referrer: 'https://www.google.com/' }, undefined],
+]) {
+  const h = loaderHarness('windowsbyclearview.com', { savedReferrer });
+  assert.equal(h.session.has(ANALYTICS_REFERRER_KEY), false, 'consume the one-reload referrer once');
+  assert.equal(h.window.clearviewPageReferrer, expectedReferrer);
+}
 assert.match(layout, /!privateTransaction && <ClientRouter\s*\/>/);
 assert.match(read('public/_headers'), /\/sign\r?\n\s+Cache-Control: public, no-transform\r?\n\s+! Referrer-Policy\r?\n\s+Referrer-Policy: no-referrer/);
 assert.ok(!layout.includes('ns.html?id='), 'a noscript iframe must not bypass the hostname guard');
@@ -77,11 +90,17 @@ assert.ok(!read('src/pages/estimate/sent.astro').includes("event: 'generate_lead
 
 // Execute the real SPA tracker through initial, duplicate, rapid and back visits.
 const pageCode = layout.slice(layout.indexOf('      let trackedPage:'), layout.indexOf('      // Per-visitor journey'));
-for (const initialReferrer of ['https://www.google.com/search?q=private#fragment', '', 'not a URL']) {
+for (const [initialReferrer, savedReferrer, expectedReferrer] of [
+  ['https://www.google.com/search?q=private#fragment', undefined, 'https://www.google.com/search'],
+  ['', undefined, ''],
+  ['not a URL', undefined, ''],
+  ['https://windowsbyclearview.com/', 'https://www.google.com/search', 'https://www.google.com/search'],
+  ['https://windowsbyclearview.com/', '', ''],
+]) {
   let main = {};
   const listeners = {};
   const document = { title: 'Home', referrer: initialReferrer, querySelector: () => main, addEventListener: (event, fn) => { listeners[event] = fn; } };
-  const window = { location: { origin: 'https://windowsbyclearview.com', pathname: '/', search: '?email=private@example.test', hash: '#secret' }, dataLayer: [] };
+  const window = { location: { origin: 'https://windowsbyclearview.com', pathname: '/', search: '?email=private@example.test', hash: '#secret' }, dataLayer: [], clearviewPageReferrer: savedReferrer };
   const routeOrder = [];
   const trackIntentPage = () => {
     const view = window.dataLayer.at(-1);
@@ -93,11 +112,11 @@ for (const initialReferrer of ['https://www.google.com/search?q=private#fragment
   const visit = path => { main = {}; window.location.pathname = path; document.title = path; listeners['astro:page-load'](); };
   listeners['astro:page-load'](); listeners['astro:page-load']();
   assert.equal(window.dataLayer.length, 1, 'same rendered page counts once');
-  assert.equal(window.dataLayer[0].page_referrer, initialReferrer.startsWith('https:') ? 'https://www.google.com/search' : '');
+  assert.equal(window.dataLayer[0].page_referrer, expectedReferrer);
   visit('/replacement'); visit('/estimate'); visit('/replacement');
   assert.deepEqual(Array.from(window.dataLayer, e => e.page_path), ['/', '/replacement', '/estimate', '/replacement']);
   assert.deepEqual(routeOrder, ['/', '/replacement', '/estimate', '/replacement']);
-  assert.deepEqual(Array.from(window.dataLayer, e => e.page_referrer), [initialReferrer.startsWith('https:') ? 'https://www.google.com/search' : '', 'https://windowsbyclearview.com/', 'https://windowsbyclearview.com/replacement', 'https://windowsbyclearview.com/estimate']);
+  assert.deepEqual(Array.from(window.dataLayer, e => e.page_referrer), [expectedReferrer, 'https://windowsbyclearview.com/', 'https://windowsbyclearview.com/replacement', 'https://windowsbyclearview.com/estimate']);
   assert.equal(window.clearviewPageReferrer, 'https://windowsbyclearview.com/estimate');
   assert.ok(!JSON.stringify(window.dataLayer).includes('private'), 'queries/fragments never enter page-view payloads');
 }
