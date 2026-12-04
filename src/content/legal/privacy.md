@@ -1,9 +1,9 @@
 ---
 title: Privacy policy
 description: What Clearview Windows collects when you use this website, who processes it, and how to have it deleted.
-updated: 2026-10-09
+updated: 2026-12-04
 order: 1
-summary: This site uses Google Analytics and Cloudflare Web Analytics to see which pages get read, which sets a cookie and assigns you a random ID. It also runs a Meta (Facebook/Instagram) advertising pixel, which sets its own cookie and tells Meta when a page is viewed and when the estimate form is submitted, so we can measure our own Facebook/Instagram ads. If you submit the estimate form, we also keep your submission and the pages you viewed beforehand in our own database, tied to your name — never sold, shared, or used to build a mailing list. The /ask consultant sends what you type to an AI service (Groq or Google) to write its answers, analyzes any photo you attach on Cloudflare, and keeps no photos. We keep each question and answer for 30 days, with phone numbers, email addresses, street addresses and similar details removed, so we can see what people ask, and then delete them. If you ask it for a call back, that request is handled like an estimate request.
+summary: This site uses Google Analytics and Cloudflare Web Analytics to see which pages get read, which sets a cookie and assigns you a random ID. Only if you choose "Allow analytics and ad measurement", it also runs a Meta (Facebook/Instagram) advertising pixel, which sets its own cookie and tells Meta when a page is viewed and when the estimate form is submitted, so we can measure our own Facebook/Instagram ads. If you submit the estimate form, we also keep your submission and the pages you viewed beforehand in our own database, tied to your name — never sold, shared, or used to build a mailing list. The /ask consultant sends what you type to an AI service (Groq or Google) to write its answers, analyzes any photo you attach on Cloudflare, and keeps no photos. We keep each question and answer for 30 days, with phone numbers, email addresses, street addresses and similar details removed, so we can see what people ask, and then delete them. If you ask it for a call back, that request is handled like an estimate request.
 ---
 
 Clearview Windows, operated by Clearview Windows & Trim LLC ("Clearview", "we",
@@ -49,7 +49,7 @@ Analytics as an optional setting on public pages:
   you between visits, and we cannot tell that two page views came from the
   same person.
 - **Google Analytics (GA4)**, run through Google Tag Manager, records page
-  views and navigation when you allow it in [Analytics preferences](#analytics-preferences).
+  views and navigation when you allow it in [Analytics and ad preferences](#analytics-preferences).
   Your browser stores that choice. You can change it using the same link.
   Google Analytics stays off when your browser has Global Privacy Control or
   Do Not Track enabled. Cloudflare Web Analytics works independently of that setting.
@@ -77,7 +77,7 @@ measure campaigns, and understand which website actions precede an inquiry.
 
 **Other measurement tools.** When enabled, Ahrefs Web Analytics counts page
 views and processes the page address, referring page, page title and basic
-device information. When enabled for advertising measurement, the Meta
+device information. Only if you choose "Allow analytics and ad measurement", the Meta
 (Facebook and Instagram) pixel uses its own browser cookie to measure ad-driven
 visits and events such as page views and completed estimate requests. Meta
 may associate those events with a Facebook or Instagram account. The Google
@@ -157,9 +157,9 @@ shared, and never turned into a mailing list.
 ## Cookies and local storage
 
 **Google Analytics sets a small number of first-party cookies** (named `_ga`
-and `_ga_*`) so it can recognize a returning visit. **The Meta pixel** sets its
+and `_ga_*`) so it can recognize a returning visit. **If you choose "Allow analytics and ad measurement", the Meta pixel** sets its
 own cookies (named `_fbp`, and `_fbc` if you arrived from a Meta ad) so Meta
-can do the same for its own measurement. Cloudflare Web Analytics sets none.
+can do the same for its own measurement. Choosing "Keep off" or "Allow analytics" later removes them. Cloudflare Web Analytics sets none.
 
 The project planner (the cost calculator page) also stores one item in your browser's `sessionStorage` — the
 project scope you built, under the key `clearview:scope` — so that the estimate
