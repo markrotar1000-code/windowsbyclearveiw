@@ -1,9 +1,9 @@
 ---
 title: Privacy policy
 description: What Clearview Windows collects when you use this website, who processes it, and how to have it deleted.
-updated: 2026-10-09
+updated: 2026-12-04
 order: 1
-summary: This site uses Google Analytics and Cloudflare Web Analytics to see which pages get read, which sets a cookie and assigns you a random ID. It also runs a Meta (Facebook/Instagram) advertising pixel, which sets its own cookie and tells Meta when a page is viewed and when the estimate form is submitted, so we can measure our own Facebook/Instagram ads. If you submit the estimate form, we also keep your submission and the pages you viewed beforehand in our own database, tied to your name — never sold, shared, or used to build a mailing list. The /ask consultant sends what you type to an AI service (Groq or Google) to write its answers, analyzes any photo you attach on Cloudflare, and keeps no photos. We keep each question and answer for 30 days, with phone numbers, email addresses, street addresses and similar details removed, so we can see what people ask, and then delete them. If you ask it for a call back, that request is handled like an estimate request.
+summary: This site uses Google Analytics and Cloudflare Web Analytics to see which pages get read, which sets a cookie and assigns you a random ID. Only if you choose "Allow analytics and ad measurement", it also runs a Meta (Facebook/Instagram) advertising pixel, which sets its own cookie and tells Meta when a page is viewed and when the estimate form is submitted, so we can measure our own Facebook/Instagram ads. Meta's pixel is set to use automatic advanced matching, so with that choice it can also read the name, phone number, city and email you type into a form and send them to Meta in scrambled (hashed) form. If you submit the estimate form, we also keep your submission and the pages you viewed beforehand in our own database, tied to your name — never sold, shared, or used to build a mailing list. The /ask consultant sends what you type to an AI service (Groq or Google) to write its answers, analyzes any photo you attach on Cloudflare, and keeps no photos. We keep each question and answer for 30 days, with phone numbers, email addresses, street addresses and similar details removed, so we can see what people ask, and then delete them. If you ask it for a call back, that request is handled like an estimate request.
 ---
 
 Clearview Windows, operated by Clearview Windows & Trim LLC ("Clearview", "we",
@@ -49,7 +49,7 @@ Analytics as an optional setting on public pages:
   you between visits, and we cannot tell that two page views came from the
   same person.
 - **Google Analytics (GA4)**, run through Google Tag Manager, records page
-  views and navigation when you allow it in [Analytics preferences](#analytics-preferences).
+  views and navigation when you allow it in [Analytics and ad preferences](#analytics-preferences).
   Your browser stores that choice. You can change it using the same link.
   Google Analytics stays off when your browser has Global Privacy Control or
   Do Not Track enabled. Cloudflare Web Analytics works independently of that setting.
@@ -77,11 +77,19 @@ measure campaigns, and understand which website actions precede an inquiry.
 
 **Other measurement tools.** When enabled, Ahrefs Web Analytics counts page
 views and processes the page address, referring page, page title and basic
-device information. When enabled for advertising measurement, the Meta
+device information. Only if you choose "Allow analytics and ad measurement", the Meta
 (Facebook and Instagram) pixel uses its own browser cookie to measure ad-driven
-visits and events such as page views and completed estimate requests. Meta
-may associate those events with a Facebook or Instagram account. The Google
-Analytics preference does not grant advertising consent. The quote-signing
+visits and events such as page views and completed estimate requests. It sends
+Meta the address of the page you are on, which can include anything that follows
+the page name in the address, and Meta may detect some actions on the page, such
+as button clicks and form submissions, on its own. Meta's pixel is also set to
+use automatic advanced matching: it can read contact details you type into a
+form on this site (name, phone number, city and email) and send them to Meta in
+hashed form, a scrambled version that cannot be read directly, so Meta can match
+the event to a Facebook or Instagram account. Meta uses what it receives under
+its own terms and privacy policy. None of this happens unless you choose "Allow
+analytics and ad measurement". The Google Analytics preference does not grant
+advertising consent. The quote-signing
 page is separate from public-site analytics and marketing tags.
 
 **We do not collect** heatmaps, session recordings, individual mouse movements, or continuous scroll recordings,
@@ -157,9 +165,9 @@ shared, and never turned into a mailing list.
 ## Cookies and local storage
 
 **Google Analytics sets a small number of first-party cookies** (named `_ga`
-and `_ga_*`) so it can recognize a returning visit. **The Meta pixel** sets its
+and `_ga_*`) so it can recognize a returning visit. **If you choose "Allow analytics and ad measurement", the Meta pixel** sets its
 own cookies (named `_fbp`, and `_fbc` if you arrived from a Meta ad) so Meta
-can do the same for its own measurement. Cloudflare Web Analytics sets none.
+can do the same for its own measurement. Choosing "Keep off" or "Allow analytics" later removes them. Cloudflare Web Analytics sets none.
 
 The project planner (the cost calculator page) also stores one item in your browser's `sessionStorage` — the
 project scope you built, under the key `clearview:scope` — so that the estimate
@@ -199,7 +207,8 @@ and `connect.facebook.net` and `facebook.com` for the Meta pixel when enabled.
 
 Your submitted fields — name, phone, city, and the rest, whether they come
 from the estimate form or the call-back form on /ask — are handled by exactly
-three companies, each doing one job:
+three companies, each doing one job. If you chose ad measurement, Meta can also
+receive some of them, as described below the table:
 
 | Company | What they do | What they see |
 | --- | --- | --- |
@@ -207,9 +216,14 @@ three companies, each doing one job:
 | Resend | Delivers the two emails | The submitted fields, in the message body |
 | Google Workspace | Hosts the business mailbox the lead arrives in | The submitted fields, in the message |
 
-If the advertising pixel described above is enabled, the "Lead" event is
-separate from the estimate form fields. The event signals that a submission
-occurred for ad measurement.
+**Meta, only if you chose "Allow analytics and ad measurement".** When you
+submit an estimate or call-back request, Meta's pixel receives a "Lead" event so
+we can measure our own ads. Because the pixel is set to use automatic advanced
+matching, it can also read the name, phone number, city and email you typed
+into the form and send them to Meta in hashed form with that event. This is
+separate from the record we store: the database record, email and visit history
+described here are not sent to Meta. If you chose "Keep off" or "Allow
+analytics", none of this is sent to Meta.
 
 If you gave an email address, Resend also sends you a short confirmation that
 we received the request.
@@ -241,10 +255,12 @@ our inbox, are the only stored records of your submission.
 We use your information for one purpose: to contact you about the window work
 you asked about, and to carry out that work if you hire us.
 
-**We do not sell your personal information. We do not share it for
-cross-context behavioral advertising. We do not add you to a mailing list, a
-newsletter, or an automated follow-up sequence.** We have never done any of
-these things and this site is not built to.
+**We do not sell your estimate record, and we do not use it to advertise to you
+or to build a mailing list, a newsletter, or an automated follow-up sequence.**
+The one exception is the optional ad measurement described above: if you choose
+"Allow analytics and ad measurement", Meta receives the information described
+there, including hashed contact details typed into a form, and uses it under its
+own terms. It is off unless you turn it on.
 
 ## Calls and texts
 
@@ -279,8 +295,9 @@ Whatever state you live in, you can ask us to:
 
 Email [owner@windowsbyclearveiw.com](mailto:owner@windowsbyclearveiw.com) or call
 (564)&nbsp;208-0801. We will not charge you, and we will not treat you differently
-for asking. There is nothing to opt out of regarding sale or targeted
-advertising, because we do neither.
+for asking. Ad measurement is off unless you turn it on, and you can turn it off
+at any time with the "Analytics and ad preferences" link at the bottom of any
+page; "Keep off" also clears the Meta pixel's cookies from your browser.
 
 ## Children
 

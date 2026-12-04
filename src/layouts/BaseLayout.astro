@@ -9,7 +9,7 @@ import Footer from '../components/Footer.astro';
 import MobileCtaBar from '../components/MobileCtaBar.astro';
 import JsonLd from '../components/JsonLd.astro';
 import TrackingPreferences from '../components/TrackingPreferences.astro';
-import { ANALYTICS_CHOICE_KEY, ANALYTICS_REFERRER_KEY } from '../lib/analytics-preferences.mjs';
+import { ADS_CHOICE_KEY, ANALYTICS_CHOICE_KEY, ANALYTICS_REFERRER_KEY } from '../lib/analytics-preferences.mjs';
 import { site } from '../data/site';
 import { heroPhoto } from '../data/work';
 
@@ -217,7 +217,7 @@ const breadcrumbSchema =
          below, not on GTM's built-in Page View trigger, because the
          ClientRouter swaps pages without a full reload — see the
          astro:page-load listener at the bottom of this file. -->
-    {!privateTransaction && <script is:inline define:vars={{ analyticsChoiceKey: ANALYTICS_CHOICE_KEY, analyticsReferrerKey: ANALYTICS_REFERRER_KEY }}>
+    {!privateTransaction && <script is:inline define:vars={{ analyticsChoiceKey: ANALYTICS_CHOICE_KEY, analyticsReferrerKey: ANALYTICS_REFERRER_KEY, adsChoiceKey: ADS_CHOICE_KEY }}>
       (function (w, d, s, l, i) {
         // Builds are also served on Pages previews and localhost. Only the
         // public production hosts may load the production marketing container.
@@ -226,8 +226,12 @@ const breadcrumbSchema =
         if (w.navigator.globalPrivacyControl === true ||
             ['1', 'yes'].includes(w.navigator.doNotTrack) ||
             ['1', 'yes'].includes(w.doNotTrack)) return;
+        // Ad measurement is a second, separate opt-in that only counts together with
+        // analytics. Without it, ad_storage stays denied and the Meta tag never fires.
+        var adsGranted = false;
         try {
           if (w.localStorage.getItem(analyticsChoiceKey) !== 'granted') return;
+          adsGranted = w.localStorage.getItem(adsChoiceKey) === 'granted';
         } catch { return; }
         // Grant reloads the page. Restore the original sanitized referrer once,
         // before Google initializes, without replaying earlier browsing activity.
@@ -253,7 +257,9 @@ const breadcrumbSchema =
           analytics_storage: 'denied', ad_storage: 'denied',
           ad_user_data: 'denied', ad_personalization: 'denied',
         });
-        consent('consent', 'update', { analytics_storage: 'granted' });
+        consent('consent', 'update', adsGranted
+          ? { analytics_storage: 'granted', ad_storage: 'granted' }
+          : { analytics_storage: 'granted' });
         w[l].push({ 'gtm.start': new Date().getTime(), event: 'gtm.js' });
         // Queue page views immediately, but keep container download/evaluation
         // out of the first hero paint. The same events/tags still run in order.

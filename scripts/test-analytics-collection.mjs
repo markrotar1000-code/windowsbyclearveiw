@@ -3,14 +3,14 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 import { stripTypeScriptTypes } from 'node:module';
 import { safeAnalyticsReferrer } from '../src/scripts/analytics-page-context.ts';
-import { ANALYTICS_CHOICE_KEY, ANALYTICS_REFERRER_KEY } from '../src/lib/analytics-preferences.mjs';
+import { ADS_CHOICE_KEY, ANALYTICS_CHOICE_KEY, ANALYTICS_REFERRER_KEY } from '../src/lib/analytics-preferences.mjs';
 
 const read = path => fs.readFileSync(path, 'utf8');
 const layout = read('src/layouts/BaseLayout.astro');
 const loader = layout.match(/\(function \(w, d, s, l, i\)[\s\S]*?'GTM-WGCFVHQM'\);/)[0];
 function loaderHarness(hostname, {
   pendingHero = false, loadingDocument = false, pathname = '/',
-  choice = 'granted', dnt = null, windowDnt = null, gpc = false, storageError = false, savedReferrer = null,
+  choice = 'granted', ads = null, dnt = null, windowDnt = null, gpc = false, storageError = false, savedReferrer = null,
 } = {}) {
   const loaded = [], frames = [], timers = new Map(), listeners = {}, heroListeners = {};
   const session = new Map();
@@ -21,9 +21,9 @@ function loaderHarness(hostname, {
     navigator: { doNotTrack: dnt, globalPrivacyControl: gpc },
     doNotTrack: windowDnt,
     localStorage: { getItem(key) {
-      assert.equal(key, ANALYTICS_CHOICE_KEY);
+      assert.ok(key === ANALYTICS_CHOICE_KEY || key === ADS_CHOICE_KEY, `unexpected storage key ${key}`);
       if (storageError) throw new Error('Storage access denied');
-      return choice;
+      return key === ADS_CHOICE_KEY ? ads : choice;
     } },
     sessionStorage: { getItem: key => session.get(key) ?? null, removeItem: key => session.delete(key) },
     requestAnimationFrame: fn => frames.push(fn),
@@ -35,7 +35,7 @@ function loaderHarness(hostname, {
     addEventListener: (n, fn) => { listeners[n] = fn; },
     createElement: () => ({}), getElementsByTagName: () => [{ parentNode: { insertBefore: tag => loaded.push(tag.src) } }],
   };
-  vm.runInNewContext(loader, { window, document, URL, analyticsChoiceKey: ANALYTICS_CHOICE_KEY, analyticsReferrerKey: ANALYTICS_REFERRER_KEY });
+  vm.runInNewContext(loader, { window, document, URL, analyticsChoiceKey: ANALYTICS_CHOICE_KEY, analyticsReferrerKey: ANALYTICS_REFERRER_KEY, adsChoiceKey: ADS_CHOICE_KEY });
   return { loaded, frames, timers, listeners, heroListeners, window, session };
 }
 for (const hostname of ['windowsbyclearview.com', 'www.windowsbyclearview.com', 'localhost', '127.0.0.1', 'windowsbyclearveiw-416.pages.dev', 'abc.windowsbyclearveiw-416.pages.dev', 'windowsbyclearveiw.pages.dev', 'windowsbyclearview.com.example.org']) {
@@ -67,7 +67,7 @@ for (const trigger of ['pointerdown', 'keydown', 'pagehide', 'fallback', 'image-
   assert.equal(h.loaded.length, 1, `${trigger}: initialize once, including fallback races`);
   assert.ok(!h.listeners.pointerdown && !h.listeners.keydown && !h.listeners.pagehide);
 }
-for (const settings of [{ pathname: '/sign' }, { pathname: '/sign/' }, { choice: null }, { choice: 'denied' }, { storageError: true }, { gpc: true }, { dnt: '1' }, { dnt: 'yes' }, { windowDnt: 'yes' }]) {
+for (const settings of [{ pathname: '/sign' }, { pathname: '/sign/' }, { choice: null }, { choice: 'denied' }, { choice: null, ads: 'granted' }, { choice: 'denied', ads: 'granted' }, { gpc: true, ads: 'granted' }, { dnt: '1', ads: 'granted' }, { storageError: true }, { gpc: true }, { dnt: '1' }, { dnt: 'yes' }, { windowDnt: 'yes' }]) {
   const h = loaderHarness('windowsbyclearview.com', settings);
   assert.equal(h.loaded.length, 0);
   assert.equal(h.timers.size, 0);
@@ -188,4 +188,30 @@ for (const kind of ['estimate', 'callback']) {
   const second = retry.submit(); retry.pending[1](response(true)); await second;
   assert.equal(retry.window.dataLayer.length, 1, `${kind}: a successful retry counts once`);
 }
-console.log('PASS: production hostname and signing isolation, prior analytics consent, SPA page/referrer sequence and deduplication, route-intent ordering, URL privacy, GTM referrer fallback, confirmation-page exclusion and both form conversions.');
+// Meta ad measurement is its own opt-in. The Analytics choice never grants ad_storage, an ad
+// grant is ignored without an analytics grant, and the ad grant only ever unlocks ad_storage.
+for (const [ads, expected] of [
+  [null, { analytics_storage: 'granted' }],
+  ['denied', { analytics_storage: 'granted' }],
+  ['granted', { analytics_storage: 'granted', ad_storage: 'granted' }],
+]) {
+  const h = loaderHarness('windowsbyclearview.com', { choice: 'granted', ads });
+  h.window.dataLayer.push({ event: 'spa_page_view', page_path: '/' });
+  h.frames.shift()(); h.frames.shift()();
+  assert.equal(h.loaded.length, 1, `ads=${ads}: container loads once analytics is allowed`);
+  assert.deepEqual({ ...h.window.dataLayer[0][2] }, { analytics_storage: 'denied', ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied' }, `ads=${ads}: everything starts denied`);
+  assert.deepEqual({ ...h.window.dataLayer[1][2] }, expected, `ads=${ads}: consent update`);
+  assert.equal(h.window.dataLayer[1][2].ad_user_data, undefined, 'ad_user_data is never granted');
+  assert.equal(h.window.dataLayer[1][2].ad_personalization, undefined, 'ad_personalization is never granted');
+}
+
+// The preference panel: three choices, "Allow analytics" cannot grant ads, and ads can be withdrawn.
+const panel = read('src/components/TrackingPreferences.astro');
+for (const action of ['denied', 'granted', 'granted-ads']) {
+  assert.ok(panel.includes(`data-analytics-action="${action}"`), `panel offers ${action}`);
+}
+assert.ok(/const nextAds = choice === 'granted-ads' \? 'granted' : 'denied';/.test(panel), 'only the ad button grants ad measurement');
+assert.ok(panel.includes("ad_storage: 'denied'") && panel.includes("'_fbp'") && panel.includes("'_fbc'"), 'withdrawing ad measurement denies ad_storage and clears the Meta cookies');
+assert.ok(/'granted-ads'\]\)?[^\n]*hidden = browserOptOut|data-analytics-action="granted-ads"\]'\)!\.hidden = browserOptOut/.test(panel), 'the ad button is hidden under a browser privacy signal');
+
+console.log('PASS: production hostname and signing isolation, prior analytics consent, separate Meta ad-measurement opt-in, SPA page/referrer sequence and deduplication, route-intent ordering, URL privacy, GTM referrer fallback, confirmation-page exclusion and both form conversions.');

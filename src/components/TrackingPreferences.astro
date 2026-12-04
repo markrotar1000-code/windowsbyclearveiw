@@ -7,7 +7,7 @@
     data-analytics-preferences
     hidden
   >
-    Analytics preferences
+    Analytics and ad preferences
   </button>
 </div>
 
@@ -17,25 +17,29 @@
   aria-labelledby="optional-analytics-title"
   hidden
 >
-  <h2 id="optional-analytics-title">Optional Google Analytics</h2>
+  <h2 id="optional-analytics-title">Optional analytics and ad measurement</h2>
   <p data-analytics-description>
-    Google Analytics helps us understand how the site is used. The site and estimate form work either way.
+    Google Analytics helps us understand how the site is used. Ad measurement also lets Meta (Facebook and
+    Instagram) count visits and estimate requests that come from our ads. The site and estimate form work either way.
   </p>
   <p data-analytics-signal hidden>
-    Your browser’s privacy signal keeps optional analytics off.
+    Your browser’s privacy signal keeps optional analytics and ad measurement off.
   </p>
   <div class="analytics-actions">
     <button class="btn btn-ghost" type="button" data-analytics-action="denied">Keep off</button>
-    <button class="btn btn-primary" type="button" data-analytics-action="granted">Allow analytics</button>
+    <button class="btn btn-ghost" type="button" data-analytics-action="granted">Allow analytics</button>
+    <button class="btn btn-primary" type="button" data-analytics-action="granted-ads">Allow analytics and ad measurement</button>
   </div>
   <p class="analytics-status" data-analytics-status role="status"></p>
 </section>
 
 <script>
   import {
+    ADS_CHOICE_KEY,
     ANALYTICS_CHOICE_KEY,
     ANALYTICS_REFERRER_KEY,
     hasAnalyticsPrivacySignal,
+    readAdsChoice,
     readAnalyticsChoice,
   } from '../lib/analytics-preferences.mjs';
   import { safeAnalyticsReferrer } from '../scripts/analytics-page-context';
@@ -65,6 +69,7 @@
     panel.querySelector<HTMLElement>('[data-analytics-description]')!.hidden = browserOptOut;
     panel.querySelector<HTMLElement>('[data-analytics-signal]')!.hidden = !browserOptOut;
     panel.querySelector<HTMLButtonElement>('[data-analytics-action="granted"]')!.hidden = browserOptOut;
+    panel.querySelector<HTMLButtonElement>('[data-analytics-action="granted-ads"]')!.hidden = browserOptOut;
     showPanel(readAnalyticsChoice(window) === null && !browserOptOut);
     openedByButton = false;
   }
@@ -81,11 +86,36 @@
     }
   }
 
+  // Withdrawing ad measurement stops the Meta tag in this page right away (Tag Manager
+  // honors a consent update) and removes the cookies the Meta pixel set (_fbp, _fbc).
+  function stopMetaMeasurement() {
+    const adsWindow = window as Window & { dataLayer?: unknown[] };
+    const layer = (adsWindow.dataLayer = adsWindow.dataLayer || []);
+    // Tag Manager reads consent commands from the dataLayer as an arguments object, so this must be a
+    // plain function pushing `arguments`.
+    function gtag(..._command: unknown[]) { layer.push(arguments); }
+    gtag('consent', 'update', { ad_storage: 'denied' });
+    const cookies = document.cookie.split(';').map(cookie => cookie.split('=')[0].trim());
+    for (const name of cookies.filter(name => name === '_fbp' || name === '_fbc')) {
+      document.cookie = name + '=; Max-Age=0; Path=/';
+      if (location.hostname === 'windowsbyclearview.com' || location.hostname === 'www.windowsbyclearview.com') {
+        document.cookie = name + '=; Max-Age=0; Path=/; Domain=windowsbyclearview.com';
+      }
+    }
+  }
+
+  // Ad measurement only counts together with analytics.
+  function adsAllowed() {
+    return readAnalyticsChoice(window) === 'granted' && readAdsChoice(window) === 'granted' &&
+      !hasAnalyticsPrivacySignal(window);
+  }
+
   updatePanel();
   document.addEventListener('astro:page-load', updatePanel);
   window.addEventListener('storage', event => {
-    if (event.key !== ANALYTICS_CHOICE_KEY) return;
+    if (event.key !== ANALYTICS_CHOICE_KEY && event.key !== ADS_CHOICE_KEY) return;
     if (readAnalyticsChoice(window) !== 'granted') stopGoogleAnalytics();
+    if (!adsAllowed()) stopMetaMeasurement();
     updatePanel();
   });
   window.addEventListener('pageshow', event => {
@@ -93,6 +123,7 @@
     if (readAnalyticsChoice(window) !== 'granted' || hasAnalyticsPrivacySignal(window)) {
       stopGoogleAnalytics();
     }
+    if (!adsAllowed()) stopMetaMeasurement();
     updatePanel();
   });
 
@@ -118,30 +149,42 @@
 
     if (!action || !panel.contains(action)) return;
     const choice = action.dataset.analyticsAction;
-    if (choice !== 'granted' && choice !== 'denied') return;
-    if (choice === 'granted' && hasAnalyticsPrivacySignal(window)) return;
+    if (choice !== 'granted' && choice !== 'granted-ads' && choice !== 'denied') return;
+    if (choice !== 'denied' && hasAnalyticsPrivacySignal(window)) return;
 
+    // "Allow analytics" never grants ad measurement; only its own button does.
+    const nextAnalytics = choice === 'denied' ? 'denied' : 'granted';
+    const nextAds = choice === 'granted-ads' ? 'granted' : 'denied';
     const prior = readAnalyticsChoice(window);
+    const priorAds = readAdsChoice(window);
     try {
-      window.localStorage.setItem(ANALYTICS_CHOICE_KEY, choice);
+      window.localStorage.setItem(ANALYTICS_CHOICE_KEY, nextAnalytics);
+      window.localStorage.setItem(ADS_CHOICE_KEY, nextAds);
     } catch {
       if (choice === 'denied') stopGoogleAnalytics();
+      if (nextAds !== 'granted') stopMetaMeasurement();
       panel.querySelector<HTMLElement>('[data-analytics-status]')!.textContent =
         'Your browser could not save this choice.';
       return;
     }
 
-    if (prior !== choice && (choice === 'granted' || prior === 'granted')) {
-      if (choice === 'denied') stopGoogleAnalytics();
+    const analyticsChanged = prior !== nextAnalytics && (nextAnalytics === 'granted' || prior === 'granted');
+    const adsChanged = (priorAds === 'granted') !== (nextAds === 'granted');
+    if (analyticsChanged || adsChanged) {
+      if (nextAnalytics === 'denied') stopGoogleAnalytics();
+      if (nextAds !== 'granted') stopMetaMeasurement();
       const hasEditedForm = Array.from(document.querySelectorAll<HTMLFormElement>('main form'))
         .some(form => editedForms.has(form));
       if (hasEditedForm) {
-        panel.querySelector<HTMLElement>('[data-analytics-status]')!.textContent = choice === 'granted'
-          ? 'Preference saved. Analytics starts on your next full page load.'
-          : 'Preference saved. Analytics is off.';
+        // Turning something off already took effect above; turning something on waits for a reload
+        // so a half-filled form is never lost.
+        panel.querySelector<HTMLElement>('[data-analytics-status]')!.textContent =
+          choice === 'denied' ? 'Preference saved. Analytics and ad measurement are off.'
+          : choice === 'granted' ? 'Preference saved. Analytics starts on your next full page load; ad measurement is off.'
+          : 'Preference saved. Analytics and ad measurement start on your next full page load.';
         return;
       }
-      if (choice === 'granted') {
+      if (nextAnalytics === 'granted') {
         try {
           sessionStorage.setItem(ANALYTICS_REFERRER_KEY, JSON.stringify({
             path: location.pathname,
