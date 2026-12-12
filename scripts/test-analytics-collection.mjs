@@ -229,5 +229,9 @@ for (const action of ['denied', 'granted', 'granted-ads']) {
 assert.ok(/const nextAds = choice === 'granted-ads' \? 'granted' : 'denied';/.test(panel), 'only the ad button grants ad measurement');
 assert.ok(panel.includes("ad_storage: 'denied'") && panel.includes("'_fbp'") && panel.includes("'_fbc'"), 'withdrawing ad measurement denies ad_storage and clears the Meta cookies');
 assert.ok(/'granted-ads'\]\)?[^\n]*hidden = browserOptOut|data-analytics-action="granted-ads"\]'\)!\.hidden = browserOptOut/.test(panel), 'the ad button is hidden under a browser privacy signal');
+const controlHandler = panel.slice(panel.indexOf("window.addEventListener('click'"), panel.indexOf('</script>'));
+assert.match(controlHandler, /\{ capture: true \}/, 'handle privacy controls before document click listeners');
+assert.match(controlHandler, /if \(control\) \{\s+event\.stopImmediatePropagation\(\)/);
+assert.match(controlHandler, /action\.dataset\.analyticsAction[\s\S]*?event\.stopImmediatePropagation\(\)[\s\S]*?hasAnalyticsPrivacySignal\(window\)/);
 
 console.log('PASS: production hostname and signing isolation, prior analytics consent, separate Meta ad-measurement opt-in, SPA page/referrer sequence and deduplication, route-intent ordering, URL privacy, GTM referrer fallback, confirmation-page exclusion and both form conversions.');

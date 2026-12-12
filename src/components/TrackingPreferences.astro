@@ -140,7 +140,7 @@
     if (form) editedForms.add(form);
   });
 
-  document.addEventListener('click', event => {
+  window.addEventListener('click', event => {
     if (!(event.target instanceof Element)) return;
     const control = event.target.closest<HTMLButtonElement>('[data-analytics-preferences]');
     const action = event.target.closest<HTMLButtonElement>('[data-analytics-action]');
@@ -148,6 +148,7 @@
     if (!button || !panel) return;
 
     if (control) {
+      event.stopImmediatePropagation();
       openedByButton = panel.hidden;
       showPanel(openedByButton);
       if (openedByButton) panel.querySelector<HTMLButtonElement>('[data-analytics-action]')?.focus();
@@ -157,6 +158,8 @@
     if (!action || !panel.contains(action)) return;
     const choice = action.dataset.analyticsAction;
     if (choice !== 'granted' && choice !== 'granted-ads' && choice !== 'denied') return;
+    // Keep privacy choices outside automatic click tracking, including the click that withdraws consent.
+    event.stopImmediatePropagation();
     if (choice !== 'denied' && hasAnalyticsPrivacySignal(window)) return;
 
     // "Allow analytics" never grants ad measurement; only its own button does.
@@ -206,7 +209,7 @@
 
     showPanel(false);
     if (openedByButton) button.focus();
-  });
+  }, { capture: true });
 </script>
 
 <style>
