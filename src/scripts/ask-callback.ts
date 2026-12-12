@@ -8,7 +8,9 @@
  * so validation, the lead record, the phone alert and the email all stay in one
  * place (role "Ask assistant" marks where the lead came from).
  */
-import { readIntent, trackIntent } from './intent-tracking';
+import { trackIntent } from './intent-tracking';
+import { appendVisitJourney } from './lead-journey';
+import { hasAnalyticsConsent } from '../lib/analytics-preferences.mjs';
 import { visitorMessage } from '../lib/visitor-errors';
 import {
   buildLeadNotes,
@@ -27,6 +29,7 @@ let state: AskState = { project: {}, conversation: [] };
 const recorded = new Set<HandoffKind>();
 
 function pushEvent(payload: Record<string, unknown>): void {
+  if (!hasAnalyticsConsent(window)) return;
   try {
     const w = window as unknown as { dataLayer?: Record<string, unknown>[] };
     w.dataLayer = w.dataLayer || [];
@@ -47,21 +50,6 @@ function recordHandoff(kind: HandoffKind): void {
     body: JSON.stringify({ kind }),
     keepalive: true,
   }).catch(() => {});
-}
-
-/** Same two storage keys the estimate form reads; see BaseLayout.astro. */
-function visitContext(): { visitorId: string; journey: string } {
-  let visitorId = '';
-  let visits: unknown = [];
-  let firstTouch: unknown = null;
-  try {
-    visitorId = localStorage.getItem('clearview:vid') || '';
-    visits = JSON.parse(sessionStorage.getItem('clearview:visits') || '[]');
-    firstTouch = JSON.parse(localStorage.getItem('clearview:first_touch') || 'null');
-  } catch {
-    // Private mode or blocked storage: the lead simply has no journey.
-  }
-  return { visitorId, journey: JSON.stringify({ visits, firstTouch, intent: readIntent() }) };
 }
 
 function query<T extends Element>(root: ParentNode, selector: string): T | null {
@@ -155,9 +143,7 @@ function bindDialog(dialog: HTMLDialogElement): void {
     clearErrors();
     const data = new FormData(form);
     data.set('role', LEAD_ROLE);
-    const { visitorId, journey } = visitContext();
-    data.set('visitor_id', visitorId);
-    data.set('visit_journey', journey);
+    appendVisitJourney(data);
 
     submit.disabled = true;
     submit.textContent = 'Sending…';

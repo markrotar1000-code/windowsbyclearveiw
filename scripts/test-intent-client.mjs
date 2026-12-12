@@ -1,8 +1,15 @@
 import assert from 'node:assert/strict';
+import {
+  ANALYTICS_CHOICE_KEY, clearLegacyAnalytics, stopOptionalAnalytics,
+  VISITOR_ID_KEY, FIRST_TOUCH_KEY, VISITS_KEY, INTENT_KEY, INTENT_LAST_KEY,
+} from '../src/lib/analytics-preferences.mjs';
 const values = new Map();
-globalThis.localStorage = { getItem: k => values.get(k) ?? null, setItem: (k,v) => values.set(k,v) };
+const sessionValues = new Map();
+const storage = map => ({ getItem: key => map.get(key) ?? null, setItem: (key, value) => map.set(key, value), removeItem: key => map.delete(key) });
+globalThis.localStorage = storage(values);
+globalThis.sessionStorage = storage(sessionValues);
 Object.defineProperty(globalThis, 'navigator', { value: { doNotTrack: '0', globalPrivacyControl: false }, configurable: true });
-globalThis.window = { dataLayer: [], navigator };
+globalThis.window = { dataLayer: [], navigator, localStorage, sessionStorage };
 globalThis.location = { pathname: '/reviews', origin: 'https://example.com', href: 'https://example.com/reviews?email=private@example.com' };
 const events = new EventTarget();
 const htmlAttributes = new Set();
@@ -12,6 +19,33 @@ globalThis.document = Object.assign(events, {
   documentElement: { hasAttribute: name => htmlAttributes.has(name) },
 });
 const { trackIntent, readIntent, trackIntentPage } = await import('../src/scripts/intent-tracking.ts');
+const { trackVisitJourney, appendVisitJourney } = await import('../src/scripts/lead-journey.ts');
+function leadData() {
+  const data = new FormData();
+  appendVisitJourney(data);
+  return data;
+}
+values.set('clearview:vid', 'before-consent');
+sessionValues.set('clearview:visits', JSON.stringify([{ path: '/prior' }]));
+sessionValues.set('clearview:scope', 'customer-work');
+trackVisitJourney();
+trackIntentPage();
+trackIntent('calculator_start');
+assert.deepEqual([...leadData()], []);
+assert.equal(readIntent(), null);
+assert.equal(values.has(INTENT_KEY), false);
+assert.equal(values.has(VISITOR_ID_KEY), false);
+assert.equal(window.dataLayer.length, 0);
+clearLegacyAnalytics(window);
+assert.equal(values.has('clearview:vid'), false);
+assert.equal(sessionValues.has('clearview:visits'), false);
+values.set(ANALYTICS_CHOICE_KEY, 'granted');
+trackVisitJourney();
+const submittedJourney = leadData();
+assert.ok(submittedJourney.get('visitor_id'));
+assert.equal(submittedJourney.get('analytics_consent'), 'granted');
+assert.deepEqual(JSON.parse(submittedJourney.get('visit_journey')).visits.map(visit => visit.path), ['/reviews']);
+assert.equal(JSON.parse(submittedJourney.get('visit_journey')).firstTouch.referrer, 'https://example.net/search');
 trackIntentPage();
 trackIntent('calculator_start'); trackIntent('calculator_start'); trackIntent('calculator_result'); trackIntent('email_address');
 assert.equal(readIntent().counts.calculator_start, 1);
@@ -37,4 +71,16 @@ navigator.globalPrivacyControl = false; htmlAttributes.add('data-private-transac
 trackIntent('phone_interest'); assert.equal(readIntent(), null);
 assert.equal(window.dataLayer.length, size);
 document.dispatchEvent(new Event('astro:before-swap'));
+htmlAttributes.delete('data-private-transaction');
+stopOptionalAnalytics(window);
+for (const key of [VISITOR_ID_KEY, FIRST_TOUCH_KEY, INTENT_KEY, INTENT_LAST_KEY]) {
+  assert.equal(values.has(key), false, `${key} is cleared on withdrawal`);
+}
+assert.equal(sessionValues.has(VISITS_KEY), false);
+assert.equal(sessionValues.get('clearview:scope'), 'customer-work');
+trackVisitJourney();
+trackIntent('phone_interest');
+appendVisitJourney(submittedJourney);
+assert.deepEqual([...submittedJourney], []);
+assert.equal(window.dataLayer.length, size);
 console.log('PASS: client counters deduplicate actions, exclude arbitrary fields and query values, and suppress events under DNT/GPC.');

@@ -12,6 +12,18 @@ import InternalLayout from '../../layouts/InternalLayout.astro';
   </div>
   <div data-load-failed></div>
 
+  <section class="an-section" aria-labelledby="an-traffic-h">
+    <div class="an-head">
+      <div><p class="kicker">Cloudflare Web Analytics</p><h2 id="an-traffic-h">Site traffic</h2></div>
+    </div>
+    <p class="an-note">Cloudflare counts public page loads independently of the analytics choice. A page load is a traffic count, and one person can load several pages.</p>
+    <div class="an-links">
+      <a class="an-link" href="https://dash.cloudflare.com/?to=/:account/web-analytics" target="_blank" rel="noopener noreferrer">
+        <strong>Open Cloudflare Web Analytics</strong><span>Page loads, referring sites, and site performance</span>
+      </a>
+    </div>
+  </section>
+
   <section class="an-section" aria-labelledby="an-pipe-h">
     <div class="an-head">
       <div><p class="kicker">Your business</p><h2 id="an-pipe-h">Requests to revenue</h2></div>
@@ -48,7 +60,7 @@ import InternalLayout from '../../layouts/InternalLayout.astro';
       <div><p class="kicker">Estimate requests</p><h2 id="an-leads-h">Where leads came from</h2></div>
       <span class="an-meta" data-leads-total>—</span>
     </div>
-    <p class="an-note">Counted from the requests in your own database (first visit source), so it works without any analytics account.</p>
+    <p class="an-note">Every saved request counts. First-visit details are available for visitors who chose to allow analytics.</p>
     <div class="an-grid">
       <article class="an-panel"><h3>Source</h3><div class="an-chart" data-chart="leadSources"></div></article>
       <article class="an-panel"><h3>First page visited</h3><div class="an-chart" data-chart="leadLanding"></div></article>
@@ -58,9 +70,10 @@ import InternalLayout from '../../layouts/InternalLayout.astro';
 
   <section class="an-section" aria-labelledby="an-site-h">
     <div class="an-head">
-      <div><p class="kicker">Google Analytics</p><h2 id="an-site-h">Site traffic</h2></div>
+      <div><p class="kicker">Google Analytics</p><h2 id="an-site-h">Optional analytics</h2></div>
       <span class="an-meta" data-ga4-state>—</span>
     </div>
+    <p class="an-note">Since November 29, 2026, GA4 counts visits and events only after the visitor allows analytics.</p>
     <p class="an-callout" data-ga4-message hidden></p>
     <div class="an-stats" data-ga4-stats hidden>
       <article class="an-stat"><span>Visitors</span><strong data-stat="users28">—</strong><small><span data-stat="users7">—</span> in last 7 days</small></article>

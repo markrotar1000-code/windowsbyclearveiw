@@ -278,6 +278,12 @@ const breadcrumbSchema =
             hero.removeEventListener('load', afterPaint);
             hero.removeEventListener('error', afterPaint);
           }
+          // Recheck before replaying the queued consent and page events.
+          try {
+            if (w['ga-disable-G-YE96XMJSWJ'] ||
+                w.localStorage.getItem(analyticsChoiceKey) !== 'granted' ||
+                (w.localStorage.getItem(adsChoiceKey) === 'granted') !== adsGranted) return;
+          } catch { return; }
           var f = d.getElementsByTagName(s)[0],
             j = d.createElement(s),
             dl = l != 'dataLayer' ? '&l=' + l : '';
@@ -333,6 +339,8 @@ const breadcrumbSchema =
     <MobileCtaBar pathname={path} />
     <script>
       import { trackIntent, trackIntentPage } from "../scripts/intent-tracking";
+      import { trackVisitJourney } from "../scripts/lead-journey";
+      import { hasAnalyticsConsent } from "../lib/analytics-preferences.mjs";
       import { safeAnalyticsReferrer, type AnalyticsPage } from "../scripts/analytics-page-context";
       const trackPublicVisits = !document.documentElement.hasAttribute('data-private-transaction');
       // Gate the hidden state on JS actually running: if this script never
@@ -410,6 +418,11 @@ const breadcrumbSchema =
       let trackedPage: Element | null = null;
       let previousPage = '';
       function trackPageView() {
+        if (!hasAnalyticsConsent(window)) {
+          trackedPage = null;
+          previousPage = '';
+          return;
+        }
         const page = document.querySelector('main');
         if (!page || page === trackedPage) return;
         trackedPage = page;
@@ -437,69 +450,7 @@ const breadcrumbSchema =
       // swap, before another navigation or idle callback can change them.
       if (trackPublicVisits) document.addEventListener('astro:page-load', trackPageView);
 
-      // Per-visitor journey, kept entirely client-side until someone submits
-      // the estimate form. Two small storage items, same spirit as the cost
-      // calculator's existing `clearview:scope` sessionStorage key:
-      //
-      // - `clearview:vid` (localStorage): a random id so a returning visitor
-      //   can be recognized as "probably the same person" across separate
-      //   visits. Not a cookie, not sent anywhere on its own, never leaves
-      //   the browser unless an estimate is actually submitted.
-      // - `clearview:visits` (sessionStorage): a capped list of
-      //   {path, title, ts} for this browsing session, plus first-touch
-      //   referrer/UTM info captured once. EstimateForm.astro reads both at
-      //   submit time and attaches a summary to the lead so Mark can see
-      //   what someone looked at before asking for an estimate.
-      //
-      // None of this is read by anything except EstimateForm.astro's submit
-      // handler — see /legal/privacy for what this is and is not used for.
-      function trackVisitJourney() {
-        try {
-          const path = window.location.pathname;
-          const title = document.title;
-          const now = Date.now();
-
-          let vid = localStorage.getItem('clearview:vid');
-          if (!vid) {
-            vid = (crypto.randomUUID ? crypto.randomUUID() : `${now}-${Math.random().toString(16).slice(2)}`);
-            localStorage.setItem('clearview:vid', vid);
-          }
-
-          if (!localStorage.getItem('clearview:first_touch')) {
-            const params = new URLSearchParams(window.location.search);
-            localStorage.setItem(
-              'clearview:first_touch',
-              JSON.stringify({
-                path,
-                referrer: document.referrer || null,
-                utm_source: params.get('utm_source'),
-                utm_medium: params.get('utm_medium'),
-                utm_campaign: params.get('utm_campaign'),
-                ts: now,
-              }),
-            );
-          }
-
-          const MAX_VISITS = 25;
-          let visits = [];
-          try {
-            visits = JSON.parse(sessionStorage.getItem('clearview:visits') || '[]');
-          } catch {
-            visits = [];
-          }
-          const last = visits[visits.length - 1];
-          if (!last || last.path !== path) {
-            visits.push({ path, title, ts: now });
-            if (visits.length > MAX_VISITS) visits = visits.slice(visits.length - MAX_VISITS);
-            sessionStorage.setItem('clearview:visits', JSON.stringify(visits));
-          }
-        } catch {
-          // Storage can be unavailable (private browsing, disabled storage,
-          // etc.) — the journey is a nice-to-have on top of the estimate
-          // form, never a reason to break navigation.
-        }
-      }
-
+      // Per-visitor journey starts after opt-in and is attached only to a submitted inquiry.
       if (trackPublicVisits) {
         trackVisitJourney();
         document.addEventListener('astro:page-load', () => whenIdle(trackVisitJourney));
@@ -517,11 +468,11 @@ const breadcrumbSchema =
         removeScrollListener?.();
         removeScrollListener = null;
 
-        if (!window.location.pathname.startsWith('/guides/')) return;
+        if (!hasAnalyticsConsent(window) || !window.location.pathname.startsWith('/guides/')) return;
 
         let fired = false;
         const onScroll = () => {
-          if (fired) return;
+          if (fired || !hasAnalyticsConsent(window)) return;
           const doc = document.documentElement;
           const scrollable = doc.scrollHeight - window.innerHeight;
           const depth = scrollable > 0 ? (window.scrollY / scrollable) * 100 : 100;

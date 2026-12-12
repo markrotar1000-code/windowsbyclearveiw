@@ -83,6 +83,12 @@ for (const [savedReferrer, expectedReferrer] of [
   assert.equal(h.session.has(ANALYTICS_REFERRER_KEY), false, 'consume the one-reload referrer once');
   assert.equal(h.window.clearviewPageReferrer, expectedReferrer);
 }
+for (const [choice, ads] of [['denied', 'granted'], ['granted', null]]) {
+  const h = loaderHarness('windowsbyclearview.com', { ads: 'granted' });
+  h.window.localStorage.getItem = key => key === ADS_CHOICE_KEY ? ads : choice;
+  h.frames.shift()(); h.frames.shift()();
+  assert.equal(h.loaded.length, 0, 'a consent change before download prevents replaying old consent');
+}
 assert.match(layout, /!privateTransaction && <ClientRouter\s*\/>/);
 assert.match(read('public/_headers'), /\/sign\r?\n\s+Cache-Control: public, no-transform\r?\n\s+! Referrer-Policy\r?\n\s+Referrer-Policy: no-referrer/);
 assert.ok(!layout.includes('ns.html?id='), 'a noscript iframe must not bypass the hostname guard');
@@ -108,8 +114,12 @@ for (const [initialReferrer, savedReferrer, expectedReferrer] of [
     assert.equal(view.page_referrer, window.clearviewAnalyticsPage.page_referrer);
     routeOrder.push(view.page_path);
   };
-  vm.runInNewContext(stripTypeScriptTypes(pageCode), { window, document, safeAnalyticsReferrer, trackIntentPage, trackPublicVisits: true });
+  let consent = false;
+  vm.runInNewContext(stripTypeScriptTypes(pageCode), { window, document, safeAnalyticsReferrer, trackIntentPage, trackPublicVisits: true, hasAnalyticsConsent: () => consent });
   const visit = path => { main = {}; window.location.pathname = path; document.title = path; listeners['astro:page-load'](); };
+  listeners['astro:page-load']();
+  assert.equal(window.dataLayer.length, 0, 'a page visit before consent never enters the queue');
+  consent = true;
   listeners['astro:page-load'](); listeners['astro:page-load']();
   assert.equal(window.dataLayer.length, 1, 'same rendered page counts once');
   assert.equal(window.dataLayer[0].page_referrer, expectedReferrer);
@@ -146,7 +156,7 @@ class Button extends Element {}
 class Input extends Element {}
 class Textarea extends Element {}
 
-function harness(kind) {
+function harness(kind, hasConsent = true) {
   const form = new Form(), success = new Element(), status = new Element(), button = new Button(), dialog = new Element();
   form.children['[data-submit]'] = button;
   dialog.children = { '[data-callback-form]': form, '[data-callback-success]': success, '[data-callback-status]': status, '[data-callback-submit]': button, '[name="notes"]': new Textarea() };
@@ -155,14 +165,16 @@ function harness(kind) {
   const context = {
     window, document, URLSearchParams, HTMLElement: Element, HTMLFormElement: Form, HTMLButtonElement: Button, HTMLInputElement: Input, HTMLTextAreaElement: Textarea, Element,
     site: { phoneDisplay: '360 555 0100' }, keepPhoneTogether: s => s, visitorMessage: (_e, fallback) => fallback,
-    readIntent: () => null, trackIntent() {}, retainedEstimateParams: () => new URLSearchParams(),
+    hasAnalyticsConsent: () => hasConsent,
+    appendVisitJourney() {},
+    trackIntent() {}, retainedEstimateParams: () => new URLSearchParams(),
     isHandoffKind: () => false, buildLeadNotes: () => '',
     localStorage: { getItem: () => null }, sessionStorage: { getItem: () => null },
     FormData: class { set() {} },
     fetch: () => new Promise(resolve => pending.push(resolve)),
   };
   let code = kind === 'estimate' ? read('src/components/EstimateForm.astro').split('<script>')[1].split('</script>')[0] : read('src/scripts/ask-callback.ts');
-  code = code.replace(/^import[\s\S]*?;\s*/gm, '');
+  code = code.replace(/^[ \t]*import[\s\S]*?;[ \t]*\r?$/gm, '');
   // Execute the imported feedback helper too; this harness strips imports
   // because it runs the real Astro form script in an isolated VM.
   if (kind === 'estimate') code = read('src/lib/security-feedback.ts').replace('export function', 'function') + '\n' + code;
@@ -171,6 +183,10 @@ function harness(kind) {
 }
 const response = (accepted, ok = true) => ({ ok, headers: new Headers(accepted ? { 'x-clearview-lead-accepted': '1' } : {}), json: async () => ({ ok }) });
 for (const kind of ['estimate', 'callback']) {
+  const untracked = harness(kind, false), untrackedSubmit = untracked.submit();
+  assert.equal(untracked.pending.length, 1, `${kind}: submitting does not require analytics`);
+  untracked.pending[0](response(true)); await untrackedSubmit;
+  assert.equal(untracked.window.dataLayer.length, 0, `${kind}: saved requests without consent emit no optional events`);
   const h = harness(kind);
   const first = h.submit();
   await h.submit();

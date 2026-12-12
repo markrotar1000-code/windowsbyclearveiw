@@ -201,16 +201,17 @@ Design notes:
 
 ## Analytics (internal `/internal/analytics` page)
 
-The page shows three things. **Requests to revenue** counts the last 90 days of
+**Requests to revenue** counts the last 90 days of
 estimate requests, quotes, signatures, jobs and payments straight from D1 (no
 setup), plus stale drafts and finalized quotes still waiting on a job. Those totals
 are separate counts. Below them, **Which sources bring paying work** follows
 quotes linked to a website inquiry (set by *Start quote*, or by clicking a
 suggested match on the quote page) through to signature and payment. **Where leads came from** is counted from the
 first-touch attribution already stored on each lead in D1, so it works with no
-setup. **Site traffic** comes from the Google Analytics 4 Data API through
-`functions/internal/api/analytics.js` and is optional: until it is configured the
-page says "Not connected" and everything else keeps working. Google Tag Manager
+setup. Requests without opt-in attribution still count. **Site traffic** opens Cloudflare
+Web Analytics, which counts public browser page loads independently of the analytics choice.
+**Optional analytics** reads GA4 through `functions/internal/api/analytics.js`.
+If GA4 is unconfigured, its panel says "Not connected". Google Tag Manager
 only collects data (it has no reports), so its numbers are the GA4 numbers.
 Ahrefs is a link only, because Ahrefs Webmaster Tools (the free plan) has no API.
 

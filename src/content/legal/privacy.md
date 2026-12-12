@@ -1,9 +1,9 @@
 ---
 title: Privacy policy
 description: What Clearview Windows collects when you use this website, who processes it, and how to have it deleted.
-updated: 2026-12-04
+updated: 2026-12-12
 order: 1
-summary: This site uses Google Analytics and Cloudflare Web Analytics to see which pages get read, which sets a cookie and assigns you a random ID. Only if you choose "Allow analytics and ad measurement", it also runs a Meta (Facebook/Instagram) advertising pixel, which sets its own cookie and tells Meta when a page is viewed and when the estimate form is submitted, so we can measure our own Facebook/Instagram ads. Meta's pixel is set to use automatic advanced matching, so with that choice it can also read the name, phone number, city and email you type into a form and send them to Meta in scrambled (hashed) form. If you submit the estimate form, we also keep your submission and the pages you viewed beforehand in our own database, tied to your name — never sold, shared, or used to build a mailing list. The /ask consultant sends what you type to an AI service (Groq or Google) to write its answers, analyzes any photo you attach on Cloudflare, and keeps no photos. We keep each question and answer for 30 days, with phone numbers, email addresses, street addresses and similar details removed, so we can see what people ask, and then delete them. If you ask it for a call back, that request is handled like an estimate request.
+summary: Cloudflare Web Analytics counts public page loads without cookies or a browser ID. If you allow analytics, Google Analytics uses cookies to measure visits, and Clearview can attach the pages you visit after that choice to an estimate or callback request you submit. If you also allow ad measurement, the Meta (Facebook and Instagram) pixel uses its own cookie to measure visits and requests from ads. Meta's automatic advanced matching can send the name, phone number, city and email you type into a form to Meta in hashed form. The /ask consultant sends what you type to an AI service (Groq or Google) to write its answers, analyzes any photo you attach on Cloudflare, and keeps no photos. We keep each question and answer for 30 days, with phone numbers, email addresses, street addresses and similar details removed, then delete them. If you ask for a callback, we handle it like an estimate request.
 ---
 
 Clearview Windows, operated by Clearview Windows & Trim LLC ("Clearview", "we",
@@ -42,7 +42,7 @@ abusive traffic. We do not receive, store, or analyze those logs ourselves.
 **Traffic counting.** The site uses Cloudflare Web Analytics and offers Google
 Analytics as an optional setting on public pages:
 
-- **Cloudflare Web Analytics** counts page views. It records the page
+- **Cloudflare Web Analytics** counts page views on public pages when its browser beacon can run. It records the page
   visited, the referring site, your browser and operating system, your
   country, and how quickly the page loaded. It uses no cookies, sets no
   identifier on your device, and does not fingerprint you — it cannot follow
@@ -51,8 +51,8 @@ Analytics as an optional setting on public pages:
 - **Google Analytics (GA4)**, run through Google Tag Manager, records page
   views and navigation when you allow it in [Analytics and ad preferences](#analytics-preferences).
   Your browser stores that choice. You can change it using the same link.
-  Google Analytics stays off when your browser has Global Privacy Control or
-  Do Not Track enabled. Cloudflare Web Analytics works independently of that setting.
+  Google Analytics and Clearview's optional visit history stay off when your browser has
+  Global Privacy Control or Do Not Track enabled. Cloudflare Web Analytics works independently of the optional analytics choice.
   Unlike Cloudflare's tool, it sets a cookie in your browser and assigns you a
   randomly generated ID, so it can tell that the same browser viewed several
   pages in one visit or came back later. We have not turned on Google Signals
@@ -140,23 +140,21 @@ Please do not type your phone number or address into the chat. Use the
 call-back form or the [estimate form](/estimate) for that, so it goes only to
 us.
 
-## If you request an estimate: your visit history
+## Optional visit history with an estimate or callback request
 
-When you submit the estimate form or a call-back request from /ask, your browser also sends us a short record
-of how you found the site and which pages you looked at first. Specifically:
+When you allow analytics and then submit an estimate or callback request, your browser can send Clearview a short record
+of how you found the site and which pages you viewed after opting in. Both forms accept requests with analytics off.
 
-- **A random ID for your browser**, generated the first time you visit and
+- **A random ID for your browser**, generated after you allow analytics and
   stored only in your browser (see "Cookies and local storage" below) — not a
   cookie, and not shared with Google Analytics or any other service.
-- **Your first-touch details**: the first page you landed on, the site that
-  referred you (if any), and any campaign parameters present in that first
-  URL.
+- **Your first-touch details**, including the first page tracked after you opted in,
+  the referring site if available, and campaign parameters from that page's URL.
 - **The pages you visited in this browsing session** (up to 25), each with
   its path, title, and the time you viewed it.
 
-This never leaves your browser unless you submit the estimate form or a
-call-back request — there is no background tracking beacon, and nothing is
-sent to us if you just browse the site and leave. If you do submit one, this visit history is stored
+This Clearview browser ID and visit history stay on your device until you submit an estimate or
+callback request. If you submit a request while analytics is on, this visit history is stored
 alongside your name, phone number, and the other fields you typed, in the
 database described below, so the person who calls you back has context on
 what you were looking at. It is never used for advertising, never sold or
@@ -175,16 +173,12 @@ form can pre-fill your notes if you choose to continue. It stays in your
 browser, is never transmitted to us, and your browser discards it when you
 close the tab.
 
-The site also uses a few more items in your browser's `localStorage` and
-`sessionStorage` to build the visit history described above: `clearview:vid`
-(the random browser ID, kept until you clear your browser data),
-`clearview:first_touch` (how you first arrived), and `clearview:visits` (the
-pages viewed in your current browsing session, cleared when you close the
-tab). None of these are cookies, and none are sent anywhere in the
-background — they only reach us if you submit the estimate form or a
-call-back request.
+After you allow analytics, the site uses your browser's local and session storage
+for a random browser ID, first-touch details and the pages viewed in your current
+browsing session. Closing the tab clears the session page list. Choosing **Keep off**
+clears the optional visit history and activity stored in your browser.
 
-We also keep `clearview:intent` and `clearview:intent_last` locally. The activity summary
+With analytics on, we also keep an activity summary and last activity time locally. The activity summary
 expires after 90 days and starts over on your next visit. They contain fixed action counts
 and the number of browser visits (a new visit starts after 30 inactive minutes).
 The summary reaches Clearview only with a submitted inquiry. We show an
@@ -212,7 +206,7 @@ receive some of them, as described below the table:
 
 | Company | What they do | What they see |
 | --- | --- | --- |
-| Cloudflare | Runs the function that receives the form and stores the record described below | The submitted fields and visit history, in transit and at rest |
+| Cloudflare | Runs the function that receives the form and stores the record described below | The submitted fields and any opt-in visit history, in transit and at rest |
 | Resend | Delivers the two emails | The submitted fields, in the message body |
 | Google Workspace | Hosts the business mailbox the lead arrives in | The submitted fields, in the message |
 
@@ -245,7 +239,7 @@ quote, stops working once you sign or we replace it, and expires after 30 days.
 
 We do not use a customer relationship manager or a marketing platform, and
 nothing here is used to build a mailing list. We do keep your submission — the
-fields you typed and the visit history above — in a small database on
+fields you typed and any opt-in visit history described above — in a small database on
 Cloudflare that only we can browse, so we have that context in front of us
 when we call or email you back. That database record, and the email in
 our inbox, are the only stored records of your submission.
