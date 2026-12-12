@@ -450,8 +450,11 @@ export async function onRequestPost(context) {
       : redirect(request, '/estimate/problem');
   }
 
-  const visitorId = clean(form.get('visitor_id'), 100);
-  const journey = parseJourney(clean(form.get('visit_journey'), 8000));
+  // Older pages may submit journey fields that were written without a choice.
+  const analyticsAllowed = form.get('analytics_consent') === 'granted'
+    && request.headers.get('sec-gpc') !== '1' && !['1', 'yes'].includes(request.headers.get('dnt'));
+  const visitorId = analyticsAllowed ? clean(form.get('visitor_id'), 100) : '';
+  const journey = parseJourney(analyticsAllowed ? clean(form.get('visit_journey'), 8000) : '');
   const journeySummary = summarizeJourney(journey);
 
   context.waitUntil(logLead(context.env, lead, journey, visitorId));

@@ -19,8 +19,10 @@
 >
   <h2 id="optional-analytics-title">Optional analytics and ad measurement</h2>
   <p data-analytics-description>
-    Google Analytics helps us understand how the site is used. Ad measurement also lets Meta (Facebook and
-    Instagram) count visits and estimate requests that come from our ads. The site and estimate form work either way.
+    Basic traffic counts use Cloudflare without cookies. If you allow analytics, Google Analytics measures
+    your visits and Clearview can attach your browsing history to an estimate or callback request you submit.
+    Ad measurement also lets Meta (Facebook and Instagram) measure visits and requests from our ads.
+    You can submit a request with analytics off. <a href="/legal/privacy">Privacy policy</a>
   </p>
   <p data-analytics-signal hidden>
     Your browser’s privacy signal keeps optional analytics and ad measurement off.
@@ -28,7 +30,7 @@
   <div class="analytics-actions">
     <button class="btn btn-ghost" type="button" data-analytics-action="denied">Keep off</button>
     <button class="btn btn-ghost" type="button" data-analytics-action="granted">Allow analytics</button>
-    <button class="btn btn-primary" type="button" data-analytics-action="granted-ads">Allow analytics and ad measurement</button>
+    <button class="btn btn-ghost" type="button" data-analytics-action="granted-ads">Allow analytics and ad measurement</button>
   </div>
   <p class="analytics-status" data-analytics-status role="status"></p>
 </section>
@@ -38,9 +40,11 @@
     ADS_CHOICE_KEY,
     ANALYTICS_CHOICE_KEY,
     ANALYTICS_REFERRER_KEY,
+    clearLegacyAnalytics,
     hasAnalyticsPrivacySignal,
     readAdsChoice,
     readAnalyticsChoice,
+    stopOptionalAnalytics,
   } from '../lib/analytics-preferences.mjs';
   import { safeAnalyticsReferrer } from '../scripts/analytics-page-context';
 
@@ -65,6 +69,7 @@
     const { button, panel } = preferences();
     if (!button || !panel) return;
     const browserOptOut = hasAnalyticsPrivacySignal(window);
+    if (browserOptOut || readAnalyticsChoice(window) !== 'granted') stopOptionalAnalytics(window);
     button.hidden = false;
     panel.querySelector<HTMLElement>('[data-analytics-description]')!.hidden = browserOptOut;
     panel.querySelector<HTMLElement>('[data-analytics-signal]')!.hidden = !browserOptOut;
@@ -75,6 +80,7 @@
   }
 
   function stopGoogleAnalytics() {
+    stopOptionalAnalytics(window);
     const analyticsWindow = window as Window & { 'ga-disable-G-YE96XMJSWJ'?: boolean };
     analyticsWindow['ga-disable-G-YE96XMJSWJ'] = true;
     const cookies = document.cookie.split(';').map(cookie => cookie.split('=')[0].trim());
@@ -89,12 +95,12 @@
   // Withdrawing ad measurement stops the Meta tag in this page right away (Tag Manager
   // honors a consent update) and removes the cookies the Meta pixel set (_fbp, _fbc).
   function stopMetaMeasurement() {
-    const adsWindow = window as Window & { dataLayer?: unknown[] };
-    const layer = (adsWindow.dataLayer = adsWindow.dataLayer || []);
+    const adsWindow = window as Window & { dataLayer?: unknown[]; fbq?: (...args: string[]) => void };
     // Tag Manager reads consent commands from the dataLayer as an arguments object, so this must be a
     // plain function pushing `arguments`.
-    function gtag(..._command: unknown[]) { layer.push(arguments); }
+    function gtag(..._command: unknown[]) { adsWindow.dataLayer?.push(arguments); }
     gtag('consent', 'update', { ad_storage: 'denied' });
+    try { adsWindow.fbq?.('consent', 'revoke'); } catch { /* Still remove the advertising cookies. */ }
     const cookies = document.cookie.split(';').map(cookie => cookie.split('=')[0].trim());
     for (const name of cookies.filter(name => name === '_fbp' || name === '_fbc')) {
       document.cookie = name + '=; Max-Age=0; Path=/';
@@ -110,11 +116,12 @@
       !hasAnalyticsPrivacySignal(window);
   }
 
+  clearLegacyAnalytics(window);
   updatePanel();
   document.addEventListener('astro:page-load', updatePanel);
   window.addEventListener('storage', event => {
-    if (event.key !== ANALYTICS_CHOICE_KEY && event.key !== ADS_CHOICE_KEY) return;
-    if (readAnalyticsChoice(window) !== 'granted') stopGoogleAnalytics();
+    if (event.key !== null && event.key !== ANALYTICS_CHOICE_KEY && event.key !== ADS_CHOICE_KEY) return;
+    if (readAnalyticsChoice(window) !== 'granted' || hasAnalyticsPrivacySignal(window)) stopGoogleAnalytics();
     if (!adsAllowed()) stopMetaMeasurement();
     updatePanel();
   });

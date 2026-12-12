@@ -139,7 +139,7 @@ assert.match(estimate, /function escapeHtmlAttr\(/);
 assert.match(estimate, /onRequestGet\(\)\s*\{\s*return json\(\{ error: 'POST a request from the estimate form\.' \}, 405\);/s);
 assert.match(estimate, /function parseJourney\(/);
 assert.match(estimate, /slice\(-25\)/);
-assert.match(estimate, /const visitorId = clean\(form\.get\('visitor_id'\), 100\)/);
+assert.match(estimate, /const visitorId = analyticsAllowed \? clean\(form\.get\('visitor_id'\), 100\) : ''/);
 
 const headers = fs.readFileSync(path.join(publicRoot, '_headers'), 'utf8');
 assert.match(headers, /Strict-Transport-Security:\s*max-age=31536000;\s*includeSubDomains/);

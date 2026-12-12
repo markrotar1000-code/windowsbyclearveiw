@@ -1,23 +1,22 @@
 import { INTENT_EVENTS, normalizeIntent } from '../../functions/_lib/intent.mjs';
-import { hasAnalyticsPrivacySignal } from '../lib/analytics-preferences.mjs';
+import { hasAnalyticsConsent, INTENT_KEY, INTENT_LAST_KEY } from '../lib/analytics-preferences.mjs';
 import { safeAnalyticsReferrer, type AnalyticsPage } from './analytics-page-context.ts';
 
-const KEY = 'clearview:intent';
 let seen = new Set<string>();
 let timer: ReturnType<typeof setInterval> | undefined;
 function allowed() {
   return !document.documentElement.hasAttribute('data-private-transaction')
-    && !hasAnalyticsPrivacySignal(window);
+    && hasAnalyticsConsent(window);
 }
 function state() {
-  try { return normalizeIntent(JSON.parse(localStorage.getItem(KEY) || 'null')) || { version: 1, startedAt: Date.now(), sessions: 1, counts: {} }; } catch { return null; }
+  try { return normalizeIntent(JSON.parse(localStorage.getItem(INTENT_KEY) || 'null')) || { version: 1, startedAt: Date.now(), sessions: 1, counts: {} }; } catch { return null; }
 }
 export function trackIntent(name: string, once = true) {
   if (!allowed() || !INTENT_EVENTS.includes(name) || (once && seen.has(name))) return;
   seen.add(name);
   try {
     const data = state();
-    if (data) { data.counts[name] = Math.min(100, (data.counts[name] || 0) + 1); localStorage.setItem(KEY, JSON.stringify(data)); }
+    if (data) { data.counts[name] = Math.min(100, (data.counts[name] || 0) + 1); localStorage.setItem(INTENT_KEY, JSON.stringify(data)); }
     const w = window as Window & { clearviewAnalyticsPage?: AnalyticsPage; dataLayer?: object[] };
     w.dataLayer ||= [];
     const pageLocation = location.origin + location.pathname;
@@ -46,14 +45,14 @@ export function trackIntentPage() {
   if (!allowed()) return;
   try {
     const now = Date.now();
-    const last = Number(localStorage.getItem('clearview:intent_last') || 0);
+    const last = Number(localStorage.getItem(INTENT_LAST_KEY) || 0);
     const data = state();
     if (data && last && now - last > 30 * 60000 && now - last < 90 * 86400000) {
       data.sessions = Math.min(100, data.sessions + 1);
-      localStorage.setItem(KEY, JSON.stringify(data));
+      localStorage.setItem(INTENT_KEY, JSON.stringify(data));
       trackIntent('return_visit');
-    } else if (data) localStorage.setItem(KEY, JSON.stringify(data));
-    localStorage.setItem('clearview:intent_last', String(now));
+    } else if (data) localStorage.setItem(INTENT_KEY, JSON.stringify(data));
+    localStorage.setItem(INTENT_LAST_KEY, String(now));
   } catch {}
   const path = location.pathname;
   if (/\/tools\/.*cost|\/guides\/.*cost/.test(path)) trackIntent('pricing_view');
@@ -61,8 +60,9 @@ export function trackIntentPage() {
   if (path.replace(/\/$/, '') === '/reviews') trackIntent('reviews_view');
   let seconds = 0;
   timer = setInterval(() => {
+    if (!allowed()) { clearInterval(timer); return; }
     if (document.visibilityState !== 'visible' || !document.hasFocus()) return;
-    try { localStorage.setItem('clearview:intent_last', String(Date.now())); } catch {}
+    try { localStorage.setItem(INTENT_LAST_KEY, String(Date.now())); } catch {}
     if (++seconds === 30) { trackIntent('page_engaged'); }
   }, 1000);
 }

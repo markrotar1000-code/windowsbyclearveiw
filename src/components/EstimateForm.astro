@@ -4,7 +4,7 @@ import '../styles/estimate-form.css';
 ---
 <form class="estimate-form" method="post" action="/api/estimate" id="estimate-form" enctype="multipart/form-data">
   <div class="hp" aria-hidden="true"><label>Company<input name="company" type="text" tabindex="-1" autocomplete="off" /></label></div>
-  <input type="hidden" name="visitor_id" data-visitor-id /><input type="hidden" name="visit_journey" data-visit-journey /><input type="hidden" name="service" data-service />
+  <input type="hidden" name="service" data-service />
   <label>Name<input name="name" type="text" required autocomplete="name" autocapitalize="words" maxlength="120" aria-describedby="field-error-name" /><span class="field-error" id="field-error-name" data-field-error="name" hidden></span></label>
   <label>Phone<input name="phone" type="tel" required autocomplete="tel" inputmode="tel" placeholder="(360) 555-0123" maxlength="40" pattern="(\+?1[\s.\-]?)?\(?\d{3}\)?[\s.\-]?\d{3}[\s.\-]?\d{4}" title="A 10-digit US phone number, e.g. (360) 555-0123" aria-describedby="field-error-phone" /><span class="field-error" id="field-error-phone" data-field-error="phone" hidden></span></label>
   <label>City<input name="city" type="text" required autocomplete="address-level2" autocapitalize="words" maxlength="80" aria-describedby="field-error-city" /><span class="field-error" id="field-error-city" data-field-error="city" hidden></span></label>
@@ -25,7 +25,9 @@ import '../styles/estimate-form.css';
 {site.turnstileSiteKey && <script is:inline src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>}
 <script>
 import { site } from "../data/site";
-import { readIntent, trackIntent } from "../scripts/intent-tracking";
+  import { trackIntent } from "../scripts/intent-tracking";
+  import { appendVisitJourney } from "../scripts/lead-journey";
+  import { hasAnalyticsConsent } from "../lib/analytics-preferences.mjs";
 import { visitorMessage } from "../lib/visitor-errors";
 import { retainedEstimateParams } from "../lib/estimate-link";
 import { keepPhoneTogether } from "../lib/phone";
@@ -163,20 +165,6 @@ function bindEstimate() {
       element.removeAttribute('aria-invalid');
     });
   });
-  function populateVisitJourney() {
-    try {
-      const visitor = form.querySelector('[data-visitor-id]');
-      if (visitor instanceof HTMLInputElement) visitor.value = localStorage.getItem('clearview:vid') || '';
-      const journey = form.querySelector('[data-visit-journey]');
-      if (journey instanceof HTMLInputElement) {
-        let visits = [];
-        try { visits = JSON.parse(sessionStorage.getItem('clearview:visits') || '[]'); } catch {}
-        let firstTouch = null;
-        try { firstTouch = JSON.parse(localStorage.getItem('clearview:first_touch') || 'null'); } catch {}
-        journey.value = JSON.stringify({ visits, firstTouch, intent: readIntent() });
-      }
-    } catch {}
-  }
   let sending = false;
   let submitted = false;
   form.addEventListener('submit', async (event) => {
@@ -186,10 +174,11 @@ function bindEstimate() {
     status.textContent = '';
     clearFieldErrors();
     trackIntent('estimate_form_attempt', false);
-    populateVisitJourney();
     if (button instanceof HTMLButtonElement) { button.disabled = true; button.textContent = 'Sending…'; }
     try {
-      const response = await fetch('/api/estimate', { method: 'POST', headers: { Accept: 'application/json' }, body: new FormData(form) });
+      const data = new FormData(form);
+      appendVisitJourney(data);
+      const response = await fetch('/api/estimate', { method: 'POST', headers: { Accept: 'application/json' }, body: data });
       const result = await response.json().catch(() => null);
       const ok = result !== null && typeof result === 'object' && !Array.isArray(result) && Object.keys(result).length === 1 && result.ok === true;
       if (!response.ok || !ok) {
@@ -202,7 +191,7 @@ function bindEstimate() {
       success.setAttribute('tabindex', '-1');
       success.focus({ preventScroll: true });
       success.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      if (response.headers.get('x-clearview-lead-accepted') === '1') {
+      if (response.headers.get('x-clearview-lead-accepted') === '1' && hasAnalyticsConsent(window)) {
         try { window.dataLayer = window.dataLayer || []; window.dataLayer.push({ event: 'generate_lead', method: 'estimate_form_js' }); } catch {}
       }
     } catch (error) {
