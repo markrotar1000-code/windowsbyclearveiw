@@ -1,6 +1,6 @@
 ## 2026-12-12 — Traffic and analytics consent
 
-Command Center Analytics links to Cloudflare for public browser page loads and labels GA4 as optional analytics. Estimate and callback submissions still count in D1 with analytics off. GA4 events and Clearview's browser ID, activity and lead journey require the analytics choice. Legacy pre-consent browser history is discarded, and withdrawing consent clears the optional browser history. Meta requires the advertising choice.
+Command Center Analytics links to Cloudflare for public browser page loads and labels GA4 as optional analytics. Estimate and callback submissions still count in D1 with analytics off. GA4 events and Clearview's browser ID, activity and lead journey require the analytics choice. Legacy pre-consent browser history is discarded, and withdrawing consent clears the optional browser history. Meta requires the advertising choice. Preference clicks stop before reaching automatic click listeners.
 
 ## 2026-12-04 — Separate Meta ad-measurement opt-in
 
