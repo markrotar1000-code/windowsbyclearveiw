@@ -1,6 +1,6 @@
 ## 2026-12-21 — Tools page: "Ready for your quote?"
 
-Changed the third step card on `/tools` from "Ready for your number?" to "Ready for your quote?" at the owner's request. The calculator page's own heading is unchanged.
+Changed the third step card on `/tools` from "Ready for your number?" to "Ready for your quote?" at the owner's request. The window cost calculator page's call-to-action heading (shown when prices are hidden) now says the same.
 
 ## 2026-12-21 — Siding page: removed the permits section
 
