@@ -1,3 +1,7 @@
+## 2026-12-21 — Siding page: removed the permits section
+
+Removed the "Permits / Siding usually needs one." section (the four-department permit list and its note) from `/siding` at the owner's request, along with its now-unused data and styles. The rest of the page is unchanged, including the "How a siding job runs" steps and the permit FAQ answer. `scripts/test-siding-page.mjs` now checks the section is gone instead of requiring its text. `npm run build` and `npm run test:all` pass locally.
+
 ## 2026-12-21 — Sliding glass doors: removed intro under "What we install"
 
 Removed the "Patio door types we install." heading and its intro paragraph from the "What we install" section of `/sliding-glass-doors` at the owner's request. The "What we install" label and the list of door types are unchanged. `npm run test:all` (89 steps) and `npm run build` pass locally.

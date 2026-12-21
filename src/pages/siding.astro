@@ -62,28 +62,6 @@ const steps = [
   },
 ];
 
-// Primary sources, read October 2026 (see the permit guide's Sources list). La Center
-// publishes no siding line, and Vancouver, Washougal and Woodland were not verified,
-// so none of those three is stated here.
-const permits = [
-  {
-    name: 'Clark County (unincorporated)',
-    text: 'The county says a permit is required to replace any siding on a structure, and issues it as a Roofing, Siding and Windows (RSW) permit.',
-  },
-  {
-    name: 'Camas',
-    text: 'Lists residential roof and siding work as needing a permit, and says it is generally issued the same day it is submitted when there are no structural changes.',
-  },
-  {
-    name: 'Battle Ground',
-    text: 'Lists reroofing and siding among the projects that need a building permit.',
-  },
-  {
-    name: 'Ridgefield',
-    text: 'Lists reroofing and siding among the projects that need a building permit.',
-  },
-];
-
 const faq = [
   {
     question: 'What siding do you install?',
@@ -255,27 +233,6 @@ const schema = {
           ))}
         </ol>
       </div>
-      <div>
-        <p class="rule-label">Permits</p>
-        <h2>Siding usually needs one.</h2>
-        <p class="lede">
-          Most siding jobs usually require a permit.
-        </p>
-        <div class="style-list style-list-tight">
-          {permits.map((item) => (
-            <article class="style-row">
-              <h3>{item.name}</h3>
-              <p>{item.text}</p>
-            </article>
-          ))}
-        </div>
-        <p class="fine-print">
-          Read from each department's published page in October 2026. Other cities, including
-          Vancouver, Washougal, Woodland and La Center, have their own rules, so confirm with the
-          building department for your address. More on the window side in{' '}
-          <a href="/guides/window-replacement-permit-washington">our permit guide</a>.
-        </p>
-      </div>
       </div>
     </div>
   </section>
@@ -375,11 +332,6 @@ const schema = {
     margin: 0;
     color: var(--ink-soft);
     font-size: var(--step--1);
-  }
-
-  /* The permit list sits in a half-width column, so its label column is narrower. */
-  .style-list-tight .style-row {
-    grid-template-columns: 9rem minmax(0, 1fr);
   }
 
   .two-col {

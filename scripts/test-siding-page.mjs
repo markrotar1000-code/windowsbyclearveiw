@@ -97,11 +97,9 @@ for (const id of sidingPhotos) {
 }
 assert.ok(text.includes('Clearview job photo — siding and black-framed windows'), 'hero credit describes the siding photo');
 
-// Permit claims are limited to the four departments whose published pages say so.
-for (const place of ['Clark County', 'Camas', 'Battle Ground', 'Ridgefield']) {
-  assert.ok(text.includes(place), `permit section covers ${place}`);
-}
-assert.ok(/Vancouver, Washougal, Woodland and La Center, have their own rules/.test(text), 'unverified cities are deferred to the building department');
+// Owner direction 2026-12-21: the "Permits / Siding usually needs one" section was removed from the page.
+// (The permit FAQ answer stays.)
+assert.ok(!/Siding usually needs one/.test(text) && !/Read from each department's published page/.test(text), 'the permits section is gone from the page');
 
 // The CTA tags the request so siding leads can be counted for the 90-day review.
 assert.ok(html.includes('/estimate?service=siding&amp;scope=House%20siding') || html.includes('/estimate?service=siding&scope=House%20siding'), 'estimate link carries the siding service and the House siding scope');
