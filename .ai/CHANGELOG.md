@@ -1,3 +1,7 @@
+## 2026-12-21 — Sliding glass doors: removed intro under "What we install"
+
+Removed the "Patio door types we install." heading and its intro paragraph from the "What we install" section of `/sliding-glass-doors` at the owner's request. The "What we install" label and the list of door types are unchanged. `npm run test:all` (89 steps) and `npm run build` pass locally.
+
 ## 2026-12-12 — Traffic and analytics consent
 
 Updated the public preference prompt and privacy notice. Cloudflare remains independent of opt-in, and Command Center points to it for public site traffic. Optional local history starts after consent and is attached only when an estimate or callback is submitted with analytics enabled. Withdrawing consent also stops further optional events and clears browser history keys. Preference controls suppress automatic click tracking, including the click that withdraws ad consent. Regression tests cover delayed GTM startup, estimate and callback submission without analytics, and browser storage cleanup.
