@@ -100,6 +100,7 @@ assert.ok(text.includes('Clearview job photo — siding and black-framed windows
 // Owner direction 2026-12-21: the "Permits / Siding usually needs one" section was removed from the page.
 // (The permit FAQ answer stays.)
 assert.ok(!/Siding usually needs one/.test(text) && !/Read from each department's published page/.test(text), 'the permits section is gone from the page');
+assert.ok(html.includes('href="/guides/window-replacement-permit-washington"'), 'the page still links to the permit guide');
 
 // The CTA tags the request so siding leads can be counted for the 90-day review.
 assert.ok(html.includes('/estimate?service=siding&amp;scope=House%20siding') || html.includes('/estimate?service=siding&scope=House%20siding'), 'estimate link carries the siding service and the House siding scope');
