@@ -1,3 +1,7 @@
+## 2026-12-21 — Tools page: "Ready for your quote?"
+
+Changed the third step card on `/tools` from "Ready for your number?" to "Ready for your quote?" at the owner's request. The calculator page's own heading is unchanged.
+
 ## 2026-12-21 — Siding page: removed the permits section
 
 Removed the "Permits / Siding usually needs one." section (the four-department permit list and its note) from `/siding` at the owner's request, along with its now-unused data and styles. The link to the permit guide (`/guides/window-replacement-permit-washington`) is kept as one line under the steps. The rest of the page is unchanged, including the "How a siding job runs" steps and the permit FAQ answer. `scripts/test-siding-page.mjs` now checks the section is gone instead of requiring its text. `npm run build` and `npm run test:all` pass locally.
