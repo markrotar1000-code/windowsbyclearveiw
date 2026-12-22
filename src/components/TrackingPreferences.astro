@@ -81,8 +81,8 @@
 
   function stopGoogleAnalytics() {
     stopOptionalAnalytics(window);
-    const analyticsWindow = window as Window & { 'ga-disable-G-YE96XMJSWJ'?: boolean };
-    analyticsWindow['ga-disable-G-YE96XMJSWJ'] = true;
+    const analyticsWindow = window as Window & { 'ga-disable-G-Y8MZG5MN7Q'?: boolean };
+    analyticsWindow['ga-disable-G-Y8MZG5MN7Q'] = true;
     const cookies = document.cookie.split(';').map(cookie => cookie.split('=')[0].trim());
     for (const name of cookies.filter(name => /^_ga(?:_[A-Z0-9]+)?$/.test(name))) {
       document.cookie = name + '=; Max-Age=0; Path=/';

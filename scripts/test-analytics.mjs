@@ -58,7 +58,7 @@ function mockFetch({ tokenOk = true, reportsOk = true, reports = goodReports } =
 {
   resetGa4TokenCacheForTests();
   assert.equal(ga4Config({}), null);
-  assert.equal(ga4Config({ GA4_PROPERTY_ID: 'G-YE96XMJSWJ', GA4_SERVICE_ACCOUNT_JSON: env.GA4_SERVICE_ACCOUNT_JSON }), null, 'a G- measurement ID is not a property ID');
+  assert.equal(ga4Config({ GA4_PROPERTY_ID: 'G-Y8MZG5MN7Q', GA4_SERVICE_ACCOUNT_JSON: env.GA4_SERVICE_ACCOUNT_JSON }), null, 'a G- measurement ID is not a property ID');
   assert.equal(ga4Config({ GA4_PROPERTY_ID: PROPERTY, GA4_SERVICE_ACCOUNT_JSON: 'not json' }), null);
   assert.equal(ga4Config({ GA4_PROPERTY_ID: PROPERTY, GA4_SERVICE_ACCOUNT_JSON: '{"client_email":"a@b.c"}' }), null);
   assert.deepEqual(await fetchGa4Summary({}), { status: 'unconfigured' });
