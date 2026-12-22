@@ -218,7 +218,7 @@ Ahrefs is a link only, because Ahrefs Webmaster Tools (the free plan) has no API
 Setup, in order (needs Google Cloud, GA4 and Cloudflare access):
 
 1. **Find the GA4 property ID.** GA4 -> Admin -> Property settings -> *Property ID*
-   (a number such as `123456789`). It is **not** the `G-YE96XMJSWJ` measurement ID.
+   (a number such as `123456789`). It is **not** the `G-Y8MZG5MN7Q` measurement ID.
 2. **Enable the API.** Google Cloud Console (any project) -> APIs & Services ->
    enable **Google Analytics Data API**.
 3. **Create a service account.** IAM & Admin -> Service accounts -> create
@@ -591,7 +591,7 @@ revisit if a second person needs access.
 
 ### Website buying intent (2026-10-09)
 
-GTM-WGCFVHQM sends fixed `cv_intent` action names to G-YE96XMJSWJ. URLs and referrers exclude query strings; contact fields and internal browser IDs stay out of GA4. Duplicate generated GA4 bridge tags are paused.
+GTM-WGCFVHQM sends fixed `cv_intent` action names to G-Y8MZG5MN7Q. URLs and referrers exclude query strings; contact fields and internal browser IDs stay out of GA4. Duplicate generated GA4 bridge tags are paused.
 
 Additional browser action counters expire after 90 days and honor GPC/DNT. Submitted leads carry bounded, allowlisted activity into `leads.intent_json`; the Leads page shows browser visits, signals and a deterministic engagement score. It is a reading aid, not purchase likelihood or a trigger for automated contact. Shared devices, blocked storage and altered browser data limit reliability. Older leads remain without a score.
 
