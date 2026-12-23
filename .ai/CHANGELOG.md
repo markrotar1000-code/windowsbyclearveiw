@@ -1,3 +1,7 @@
+## 2026-12-22 — Command Center: Trash for deleted quotes
+
+Deleting a draft quote now moves it to `/internal/quotes/trash`, where it can be restored for 30 days. Its rows are copied to a new `quote_trash` table (created on first use) in the same batch that removes them, so lists, totals and reports are unaffected. Restored customer signing links stay revoked. Expired entries are purged when the Trash is opened or restored from, and nightly by `ops-cron`; nightly database backups keep their own copies until they age out (30 days). Signed quotes still cannot be deleted.
+
 ## 2026-12-22 — Command Center: delete drafts from the quote list, small UI polish
 
 `/internal/quotes` now has a red "Delete quote" button on each unsigned (draft) card, and the quote page button uses the same label (with a confirm prompt), using the existing draft-only delete endpoint; signed quotes still cannot be deleted. Customer names open the quote, the list says "Signed" instead of "Finalized", and the "Finish drafts" banner is hidden on phones so quotes show sooner. On phones the quote list also drops its Invoices and Leads buttons (both stay under More) and shows the total and invoice status on one line. On `/internal/leads`, inbound requests now come first and the skip-trace prospects panel sits below them. Across internal screens, buttons and fields have softer corners and the desktop top menu text is one step larger.

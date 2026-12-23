@@ -9,6 +9,7 @@ import { runBackup, pruneBackups } from './backup.mjs';
 import { countFollowUps, digestMessage, FOLLOW_UPS_URL } from './digest.mjs';
 import { sendOpsAlert } from '../../../functions/_lib/lead-alert.mjs';
 import { askLogCutoff } from '../../../functions/ask/_lib/log-scrub.mjs';
+import { purgeQuoteTrash } from '../../../functions/internal/_lib/quote-trash.mjs';
 
 export const BACKUP_CRON = '15 10 * * *';
 export const DIGEST_CRON = '30 15 * * 1-5';
@@ -28,6 +29,8 @@ export async function handleScheduled(cron, env, now = new Date(), alert = sendO
   if (cron === BACKUP_CRON) {
     try {
       const askLogsPurged = await purgeAskLogs(env.QUOTES_DB, now);
+      // Quotes past their 30 days in the Trash. Never stops the backup.
+      await purgeQuoteTrash(env.QUOTES_DB, now).catch((error) => console.error('quote-trash-purge-failed', error?.message || error));
       const result = await runBackup(env.QUOTES_DB, env.DB_BACKUPS, now);
       const pruned = await pruneBackups(env.DB_BACKUPS, now);
       console.log('backup-ok', JSON.stringify({ ...result, pruned: pruned.length, askLogsPurged }));

@@ -15,6 +15,8 @@ import { emailInvoice } from '../functions/internal/_lib/invoices.mjs';
 import { planQuoteFollowUps } from '../functions/internal/_lib/quote-follow-ups.mjs';
 import * as quotesIndex from '../functions/internal/api/quotes/index.js';
 import * as quoteById from '../functions/internal/api/quotes/[id].js';
+import * as quoteTrash from '../functions/internal/api/quote-trash.js';
+import { purgeQuoteTrash } from '../functions/internal/_lib/quote-trash.mjs';
 import * as buildPlan from '../functions/internal/api/build-plan.js';
 import * as planState from '../functions/internal/api/build-plan-state.js';
 import * as share from '../functions/internal/api/quote-share.js';
@@ -189,6 +191,20 @@ async function approvedQuote(env, body) {
   const q = await call(quotesIndex.onRequestPost, bare, { method: 'POST', body: { customer, items: [{ label: 'x', quantity: 1, unitPriceCents: 100 }] } });
   assert.equal((await call(quoteById.onRequestDelete, bare, { method: 'DELETE', params: { id: q.body.id } })).status, 200);
   pass('deleting a draft removes its signing links and reminders, even on a fresh database');
+
+  // The Trash: the quote comes back whole, old signing links stay dead, and 30 days is the end.
+  const rows = (table) => env.QUOTES_DB.raw.prepare(`SELECT COUNT(*) n FROM ${table} WHERE quote_id = ?`).get(id).n;
+  assert.deepEqual((await call(quoteTrash.onRequestGet, env)).body.quotes.map((x) => x.quote_id), [id]);
+  assert.equal((await call(quoteTrash.onRequestPost, env, { method: 'POST', body: { quoteId: id } })).status, 200);
+  for (const table of ['quote_items', 'quote_build_plans', 'quote_sign_links', 'follow_up_tasks', 'invoices']) assert.ok(rows(table) > 0, `${table} is restored`);
+  assert.equal(env.QUOTES_DB.raw.prepare('SELECT COUNT(*) n FROM quote_sign_links WHERE quote_id = ? AND revoked_at IS NULL').get(id).n, 0);
+  assert.equal((await call(quoteById.onRequestGet, env, { params: { id } })).body.items.length, 1);
+  assert.equal((await call(quoteTrash.onRequestPost, env, { method: 'POST', body: { quoteId: id } })).status, 404, 'cannot restore twice');
+  assert.equal((await call(quoteById.onRequestDelete, env, { method: 'DELETE', params: { id } })).status, 200);
+  assert.equal(await purgeQuoteTrash(env.QUOTES_DB, new Date(Date.now() + 29 * 86400000)), 0, 'still there on day 29');
+  assert.equal(await purgeQuoteTrash(env.QUOTES_DB, new Date(Date.now() + 31 * 86400000)), 1, 'gone after 30 days');
+  assert.equal((await call(quoteTrash.onRequestPost, env, { method: 'POST', body: { quoteId: id } })).status, 404);
+  pass('deleted quotes can be restored from the Trash for 30 days, then are removed for good');
 }
 
 // ── Follow-up due dates ────────────────────────────────────────────────────

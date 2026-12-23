@@ -5,6 +5,7 @@ import { json, clean, parseQuoteBody, TERMS_VERSION } from '../../_lib/quotes.mj
 import { ensureInvoiceForQuote, ensureInvoiceSchema } from '../../_lib/invoices.mjs';
 import { ensureSigningSchema, renderSignatureSvg } from '../../_lib/quote-signing.mjs';
 import { ensureFollowUpSchema } from '../../_lib/quote-follow-ups.mjs';
+import { ensureQuoteTrash, trashStatement } from '../../_lib/quote-trash.mjs';
 import { ensureQuoteWorkTypeColumn, workTypeOf } from '../../_lib/work-types.mjs';
 import { guardWrite, methodNotAllowed } from '../../_lib/request-guard.mjs';
 
@@ -91,11 +92,14 @@ export async function onRequestDelete(context) {
   const quote = await env.QUOTES_DB.prepare('SELECT * FROM quotes WHERE id = ?').bind(id).first();
   if (!quote) return json({ error: 'Not found.' }, 404);
   if (quote.status !== 'draft') return json({ error: 'Only a draft can be deleted — a finalized quote is a record, not a scratch file.' }, 409);
-  // A deleted draft leaves nothing behind: its customer signing links (which would otherwise stay
+  // A deleted draft is copied to the Trash, then leaves nothing live behind: its customer signing links (which would otherwise stay
   // live for 30 days pointing at nothing) and its automatic follow-up reminders go with it.
   await ensureSigningSchema(env.QUOTES_DB);
   await ensureFollowUpSchema(env.QUOTES_DB);
+  await ensureQuoteTrash(env.QUOTES_DB);
+  const keepForRestore = await trashStatement(env.QUOTES_DB, quote);
   try { await guardedQuoteBatch(env.QUOTES_DB, quote, [
+    keepForRestore,
     env.QUOTES_DB.prepare('DELETE FROM quote_sign_links WHERE quote_id = ?').bind(id),
     env.QUOTES_DB.prepare('DELETE FROM follow_up_tasks WHERE quote_id = ?').bind(id),
     env.QUOTES_DB.prepare('DELETE FROM quote_items WHERE quote_id = ?').bind(id),

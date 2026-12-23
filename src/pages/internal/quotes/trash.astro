@@ -1,0 +1,48 @@
+---
+import InternalLayout from '../../../layouts/InternalLayout.astro';
+---
+<InternalLayout title="Trash">
+  <p class="kicker">Sales workspace</p>
+  <h1>Trash</h1>
+  <p class="lede">Deleted quotes stay here for 30 days, then they are removed for good.</p>
+  <p><a class="btn btn-ghost" href="/internal/quotes">&larr; All quotes</a></p>
+  <p data-loading>Loading…</p>
+  <p class="qt-error" data-error hidden role="alert"></p>
+  <p data-status role="status" aria-live="polite"></p>
+  <p data-empty hidden>The Trash is empty.</p>
+  <div class="qt-list" data-list></div>
+</InternalLayout>
+<script>
+  import { formatCents } from '../../../lib/money';
+  import { fetchJson, esc } from '../../../lib/internal-fetch';
+  import { loadFailedNode, loadFailureMessage } from '../../../lib/load-failed';
+  function initTrash(){
+    const list=document.querySelector('.qt-list');if(!(list instanceof HTMLElement)||list.dataset.bound==='true')return;list.dataset.bound='true';
+    const loading=document.querySelector('[data-loading]'),errorEl=document.querySelector('[data-error]'),emptyEl=document.querySelector('[data-empty]'),statusEl=document.querySelector('[data-status]');
+    const daysLeft=(deletedAt:string,days:number)=>Math.max(1,Math.ceil((new Date(deletedAt).getTime()+days*86400000-Date.now())/86400000));
+    async function load(){
+      try{
+        const data=await fetchJson('/internal/api/quote-trash',{headers:{'cache-control':'no-cache'}});
+        const rows=Array.isArray(data.quotes)?data.quotes:[];
+        if(emptyEl instanceof HTMLElement)emptyEl.hidden=rows.length>0;
+        list.innerHTML=rows.map((x:any)=>{const left=daysLeft(x.deleted_at,data.days||30);return `<article class="qt-card"><div><h2>${esc(x.customer_name)}</h2><p>${formatCents(x.total_cents)} · deleted ${new Date(x.deleted_at).toLocaleDateString('en-US',{month:'short',day:'numeric'})} · ${left} ${left===1?'day':'days'} left</p></div><button type="button" class="btn btn-primary" data-restore="${esc(x.quote_id)}" aria-label="Restore quote for ${esc(x.customer_name)}">Restore</button></article>`;}).join('');
+      }catch(e){list.replaceChildren(loadFailedNode(loadFailureMessage(e),load));}
+      finally{if(loading instanceof HTMLElement)loading.hidden=true;}
+    }
+    list.addEventListener('click',async(event)=>{
+      const btn=event.target instanceof Element?event.target.closest('[data-restore]'):null;if(!(btn instanceof HTMLButtonElement))return;
+      btn.disabled=true;btn.textContent='Restoring…';if(errorEl instanceof HTMLElement)errorEl.hidden=true;if(statusEl)statusEl.textContent='';
+      try{
+        await fetchJson('/internal/api/quote-trash',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({quoteId:btn.dataset.restore})});
+        if(statusEl)statusEl.textContent='Restored. It is back on your Quotes list.';await load();
+      }catch(e){btn.disabled=false;btn.textContent='Restore';if(errorEl instanceof HTMLElement){errorEl.textContent=e instanceof Error?e.message:'Could not restore this quote.';errorEl.hidden=false;}}
+    });
+    load();
+  }
+  initTrash();document.addEventListener('astro:page-load',initTrash);
+</script>
+<style>
+  .qt-list{display:grid;gap:.65rem}.qt-error{color:var(--danger)}
+  :global(.qt-card){display:flex;justify-content:space-between;align-items:center;gap:1rem;flex-wrap:wrap;padding:1rem 1.05rem;border:1px solid var(--line);border-radius:var(--radius-lg);background:var(--paper-raised)}
+  :global(.qt-card h2){margin:0;font-size:var(--step-1)}:global(.qt-card p){margin:.15rem 0 0;color:var(--ink-soft);font-size:var(--step--1)}
+</style>
