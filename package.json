@@ -108,7 +108,8 @@
     "test:supplier-list": "node --disable-warning=ExperimentalWarning scripts/test-supplier-list.mjs",
     "test:skip-trace": "node --disable-warning=ExperimentalWarning scripts/test-skip-trace.mjs",
     "test:skip-trace-calls": "node --disable-warning=ExperimentalWarning scripts/test-skip-trace-calls.mjs",
-    "build:skip-trace": "node scripts/build-skip-trace.mjs"
+    "build:skip-trace": "node scripts/build-skip-trace.mjs",
+    "test:phone-clicks": "node --disable-warning=ExperimentalWarning scripts/test-phone-clicks.mjs"
   },
   "dependencies": {
     "@astrojs/sitemap": "^3.7.7",

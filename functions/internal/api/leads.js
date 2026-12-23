@@ -3,6 +3,7 @@ import { ensureLeadIntentColumn, intentSummary } from '../../_lib/intent.mjs';
 import { ensureQuoteLeadColumn } from '../_lib/lead-links.mjs';
 import { ensureLeadServiceColumn } from '../../_lib/lead-service.mjs';
 import { ensureQuoteWorkTypeColumn } from '../_lib/work-types.mjs';
+import { phoneClickSummary } from '../../_lib/phone-clicks.mjs';
 
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), {
@@ -42,7 +43,8 @@ export async function onRequestGet(context) {
             visit_count, page_views_json${hasIntent ? ", intent_json" : ""}
      FROM leads ORDER BY created_at DESC, id DESC LIMIT 200`,
   ).all();
-  return json({ leads: (results || []).map((lead) => ({ ...lead, intent: (() => { try { return intentSummary(JSON.parse(lead.intent_json || "null"), Date.parse(lead.created_at)); } catch { return null; } })(), ...(quoteByLead.get(lead.id) || { quote_count: 0 }) })) });
+  const phoneClicks = await phoneClickSummary(env.QUOTES_DB);
+  return json({ phoneClicks, leads: (results || []).map((lead) => ({ ...lead, intent: (() => { try { return intentSummary(JSON.parse(lead.intent_json || "null"), Date.parse(lead.created_at)); } catch { return null; } })(), ...(quoteByLead.get(lead.id) || { quote_count: 0 }) })) });
 }
 
 export async function onRequest(context) {

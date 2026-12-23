@@ -18,6 +18,12 @@ import SkipTrace from '../../components/internal/SkipTrace.astro';
   </div>
 
   <SkipTrace />
+  <section class="ld-calls" data-calls hidden aria-labelledby="ld-calls-title">
+    <h2 id="ld-calls-title">Phone taps from the site</h2>
+    <p class="ld-calls-sum" data-calls-sum></p>
+    <ul class="ld-calls-list" data-calls-list></ul>
+    <p class="ld-calls-note">A tap on your number on the website. It shows the page they were on, not who called. Check your phone's call log for the caller.</p>
+  </section>
   <h2>Inbound estimate requests</h2>
   <p data-loading>Loading…</p>
   <div class="ld-error" data-error hidden></div>
@@ -103,9 +109,21 @@ import SkipTrace from '../../components/internal/SkipTrace.astro';
       </details>`;
     }
 
+    function renderCalls(data: { last7?: number; last30?: number; recent?: Array<{ created_at: string; page_path: string }> } | undefined) {
+      const box = document.querySelector('[data-calls]');
+      if (!(box instanceof HTMLElement) || !data) return;
+      const recent = Array.isArray(data.recent) ? data.recent : [];
+      const sum = box.querySelector('[data-calls-sum]');
+      const list = box.querySelector('[data-calls-list]');
+      if (sum) sum.textContent = `${data.last7 || 0} in the last 7 days · ${data.last30 || 0} in the last 30 days`;
+      if (list) list.innerHTML = recent.slice(0, 10).map((c) => `<li><span>${esc(formatWhen(c.created_at))}</span><span class="ld-calls-page">${esc(c.page_path || '/')}</span></li>`).join('') || '<li>No phone taps yet.</li>';
+      box.hidden = false;
+    }
+
     async function load() {
       try {
-        const { leads } = await fetchJson('/internal/api/leads');
+        const { leads, phoneClicks } = await fetchJson('/internal/api/leads');
+        renderCalls(phoneClicks);
 
         if (loading instanceof HTMLElement) loading.hidden = true;
         if (errorEl instanceof HTMLElement) errorEl.hidden = true;
@@ -230,6 +248,13 @@ import SkipTrace from '../../components/internal/SkipTrace.astro';
 </script>
 
 <style>
+  .ld-calls { margin: 0 0 1.5rem; padding: 1rem 1.1rem; border: 1px solid var(--line, #dce5e2); border-radius: 10px; }
+  .ld-calls h2 { margin: 0 0 .35rem; }
+  .ld-calls-sum { margin: 0 0 .6rem; font-weight: 600; }
+  .ld-calls-list { list-style: none; margin: 0 0 .6rem; padding: 0; }
+  .ld-calls-list :global(li) { display: flex; justify-content: space-between; gap: 1rem; padding: .35rem 0; border-top: 1px solid var(--line, #dce5e2); font-size: .95rem; }
+  :global(.ld-calls-page) { color: var(--muted, #526261); overflow-wrap: anywhere; text-align: right; }
+  .ld-calls-note { margin: 0; font-size: .85rem; color: var(--muted, #526261); }
   .ld-head { display:flex; justify-content:space-between; align-items:end; margin-bottom:var(--space-l); gap:var(--space-m); }
   .ld-head-actions { display:flex; gap:var(--space-xs); flex-wrap:wrap; }
   .ld-error { color:var(--danger); }
