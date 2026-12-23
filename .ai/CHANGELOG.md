@@ -1,6 +1,6 @@
 ## 2026-12-22 — Command Center: delete drafts from the quote list, small UI polish
 
-`/internal/quotes` now has a red "Delete quote" button on each unsigned (draft) card, and the quote page button uses the same label (with a confirm prompt), using the existing draft-only delete endpoint; signed quotes still cannot be deleted. Customer names open the quote, the list says "Signed" instead of "Finalized", and the "Finish drafts" banner is hidden on phones so quotes show sooner. Across internal screens, buttons and fields have softer corners and the desktop top menu text is one step larger.
+`/internal/quotes` now has a red "Delete quote" button on each unsigned (draft) card, and the quote page button uses the same label (with a confirm prompt), using the existing draft-only delete endpoint; signed quotes still cannot be deleted. Customer names open the quote, the list says "Signed" instead of "Finalized", and the "Finish drafts" banner is hidden on phones so quotes show sooner. On phones the quote list also drops its Invoices and Leads buttons (both stay under More) and shows the total and invoice status on one line. On `/internal/leads`, inbound requests now come first and the skip-trace prospects panel sits below them. Across internal screens, buttons and fields have softer corners and the desktop top menu text is one step larger.
 
 ## 2026-12-21 — Tools page: "Ready for your quote?"
 

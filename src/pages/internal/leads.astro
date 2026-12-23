@@ -17,7 +17,6 @@ import SkipTrace from '../../components/internal/SkipTrace.astro';
     </div>
   </div>
 
-  <SkipTrace />
   <section class="ld-calls" data-calls hidden aria-labelledby="ld-calls-title">
     <h2 id="ld-calls-title">Phone taps from the site</h2>
     <p class="ld-calls-sum" data-calls-sum></p>
@@ -41,6 +40,7 @@ import SkipTrace from '../../components/internal/SkipTrace.astro';
   <p class="ld-empty-filtered" data-empty-filtered hidden>No leads match that search or filter.</p>
 
   <div id="lead-list" class="ld-list" data-list hidden></div>
+  <div class="ld-prospects"><SkipTrace /></div>
 </InternalLayout>
 
 <script>
@@ -248,6 +248,7 @@ import SkipTrace from '../../components/internal/SkipTrace.astro';
 </script>
 
 <style>
+  .ld-prospects{margin-top:var(--space-l)}
   .ld-calls { margin: 0 0 1.5rem; padding: 1rem 1.1rem; border: 1px solid var(--line, #dce5e2); border-radius: 10px; }
   .ld-calls h2 { margin: 0 0 .35rem; }
   .ld-calls-sum { margin: 0 0 .6rem; font-weight: 600; }
