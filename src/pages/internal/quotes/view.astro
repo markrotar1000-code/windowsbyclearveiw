@@ -10,7 +10,7 @@ import { site, telHref, mailHref } from '../../../data/site';
     <div class="qv-toolbar-actions">
       <a class="btn btn-ghost" data-duplicate-link href="#">Duplicate</a>
       <a class="btn btn-ghost" data-edit-link hidden href="#">Edit quote</a>
-      <button class="btn btn-ghost qv-danger" type="button" data-delete-btn hidden>Delete draft</button>
+      <button class="btn btn-ghost qv-danger" type="button" data-delete-btn hidden>Delete quote</button>
       <button class="btn btn-ghost" type="button" data-create-job hidden>Start production</button>
       <button class="btn btn-ghost" type="button" data-create-revision="revision">Create revised quote</button>
       <button class="btn btn-ghost" type="button" data-create-revision="change-order">New change order</button>
@@ -914,7 +914,7 @@ import { site, telHref, mailHref } from '../../../data/site';
       const errorEl = document.querySelector('[data-delete-error]');
 
       btn.addEventListener('click', async () => {
-        const ok = window.confirm(`Delete this draft quote for ${quote.customer_name || 'this customer'}? This can't be undone.`);
+        const ok = window.confirm(`Delete the quote for ${quote.customer_name || 'this customer'}? This can't be undone.`);
         if (!ok) return;
 
         btn.disabled = true;
@@ -931,7 +931,7 @@ import { site, telHref, mailHref } from '../../../data/site';
             errorEl.textContent = error instanceof Error ? error.message : 'Could not delete this quote.';
           }
           btn.disabled = false;
-          btn.textContent = 'Delete draft';
+          btn.textContent = 'Delete quote';
         }
       });
     }

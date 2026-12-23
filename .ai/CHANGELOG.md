@@ -1,3 +1,7 @@
+## 2026-12-22 — Command Center: delete drafts from the quote list, small UI polish
+
+`/internal/quotes` now has a red "Delete quote" button on each unsigned (draft) card, and the quote page button uses the same label (with a confirm prompt), using the existing draft-only delete endpoint; signed quotes still cannot be deleted. Customer names open the quote, the list says "Signed" instead of "Finalized", and the "Finish drafts" banner is hidden on phones so quotes show sooner. Across internal screens, buttons and fields have softer corners and the desktop top menu text is one step larger.
+
 ## 2026-12-21 — Tools page: "Ready for your quote?"
 
 Changed the third step card on `/tools` from "Ready for your number?" to "Ready for your quote?" at the owner's request. The window cost calculator page's call-to-action heading (shown when prices are hidden) now says the same.
