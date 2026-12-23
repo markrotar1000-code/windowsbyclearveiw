@@ -3,6 +3,19 @@ import { hasAnalyticsConsent, INTENT_KEY, INTENT_LAST_KEY } from '../lib/analyti
 import { safeAnalyticsReferrer, type AnalyticsPage } from './analytics-page-context.ts';
 
 let seen = new Set<string>();
+// Back-office lead log for phone taps (anonymous: page path only), separate
+// from analytics consent because nothing about the visitor is stored.
+function logPhoneClick() {
+  if (document.documentElement.hasAttribute('data-private-transaction') || location.pathname.startsWith('/internal')) return;
+  try {
+    fetch('/api/phone-click', {
+      method: 'POST',
+      keepalive: true,
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ path: location.pathname }),
+    }).catch(() => {});
+  } catch { /* Never block the call. */ }
+}
 let timer: ReturnType<typeof setInterval> | undefined;
 function allowed() {
   return !document.documentElement.hasAttribute('data-private-transaction')
@@ -72,7 +85,7 @@ document.addEventListener('click', event => {
   const link = element?.closest<HTMLAnchorElement>('a[href]');
   if (link) {
     const href = link.getAttribute('href') || '';
-    if (href.startsWith('tel:')) trackIntent('phone_interest', false);
+    if (href.startsWith('tel:')) { trackIntent('phone_interest', false); logPhoneClick(); }
     else if (href.startsWith('mailto:')) trackIntent('email_click', false);
     else {
       try {
