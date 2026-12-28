@@ -112,11 +112,11 @@
     "test:phone-clicks": "node --disable-warning=ExperimentalWarning scripts/test-phone-clicks.mjs"
   },
   "dependencies": {
-    "@astrojs/sitemap": "^3.7.7",
+    "@astrojs/sitemap": "^3.7.8",
     "@pdf-lib/fontkit": "^1.1.1",
-    "astro": "^7.4.14",
+    "astro": "^7.5.3",
     "pdf-lib": "^1.17.1",
-    "three": "^0.187.0"
+    "three": "^0.188.0"
   },
   "devDependencies": {
     "gray-matter": "^4.0.3"
