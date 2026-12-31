@@ -1,3 +1,7 @@
+## 2026-12-31 — Site smoke schedule re-saved under the owner
+
+GitHub credits scheduled runs to whoever last edited the cron line, which was a former developer's account (Oct 4), so every 6-hourly Site smoke run showed under that account and could email it on failure. The cron in `.github/workflows/site-smoke.yml` moved from minute 17 to minute 18 (`18 */6 * * *`), so runs now belong to the owner's account. Nothing else in the workflow changed; it still runs every 6 hours, after each green Build on main, and on demand.
+
 ## 2026-12-22 — Command Center: Trash for deleted quotes
 
 Deleting a draft quote now moves it to `/internal/quotes/trash`, where it can be restored for 30 days. Its rows are copied to a new `quote_trash` table (created on first use) in the same batch that removes them, so lists, totals and reports are unaffected. Restored customer signing links stay revoked. Expired entries are purged when the Trash is opened or restored from, and nightly by `ops-cron`; nightly database backups keep their own copies until they age out (30 days). Signed quotes still cannot be deleted.
